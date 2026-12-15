@@ -8,7 +8,10 @@ from fastapi import HTTPException
 
 CAS = 'https://accounts.aut.ac.ir/cas/login'
 FOOD = 'https://food.aut.ac.ir/Reserves'
-MOODLE = 'https://courses.aut.ac.ir/my/'
+MOODLE_HOME = 'https://courses.aut.ac.ir/'
+MOODLE = MOODLE_HOME + 'my/'
+MOODLE_LOGIN = MOODLE_HOME + 'login/index.php'
+MOODLE_SSO = MOODLE_LOGIN + '?authCASattras=CASattras'
 ROOT = Path(__file__).resolve().parent
 from contextvars import copy_context
 from threading import BoundedSemaphore
@@ -98,6 +101,10 @@ def _route(page, target):
     if target == FOOD and _on(page.url, FOOD) and page.locator('a.homeLink[href="/Reserves"], #menu a[href="/Reserves"]').count():
         return FOOD
     links = page.locator('a[href]').evaluate_all('els => els.map(a => a.href)')
+    if target == MOODLE and _on(page.url, MOODLE):
+        # The AUT identity provider shares its path with the local login form.
+        if MOODLE_SSO in links and page.url != MOODLE_SSO:
+            return MOODLE_SSO
     for href in links:
         if trusted_login(href):
             service = parse_qs(urlparse(href).query).get('service', [''])[0]
@@ -112,6 +119,10 @@ def _route(page, target):
                     parsed.path.lower() == '/login/index.php' and
                     'cas' in parse_qs(parsed.query.lower()).get('authcas', [])):
                 return href
+        if MOODLE_LOGIN in links and urlparse(page.url).path != '/login/index.php':
+            return MOODLE_LOGIN
+        if urlparse(page.url).path == '/login/index.php':
+            return None
     paths = ('/reserves','/reserves/index') if target == FOOD else ('/my/courses.php','/my')
     for href in links:
         if _on(href,target) and urlparse(href).path.lower().rstrip('/') in paths and href != page.url:
@@ -143,7 +154,7 @@ def _problem(page):
 
 def _visit_moodle(page, saved, attempted):
     script = (ROOT / 'portal' / 'enrolled.js').read_text(encoding='utf8')
-    pending = [MOODLE, MOODLE + 'courses.php']
+    pending = [MOODLE_HOME, MOODLE, MOODLE + 'courses.php']
     stage = 'M-NAV'
     seen = set()
     for _ in range(7):
@@ -160,7 +171,8 @@ def _visit_moodle(page, saved, attempted):
                 page.wait_for_selector(
                     'input[type=password], [data-block="course_list"] a[href*="course/view.php"], '
                     'select.cal_courses_flt option:nth-child(2), [data-region="course-content"], '
-                    'body.notloggedin, a[href*="/cas/login"]',
+                    'a.login-identityprovider-btn, a[href*="/login/index.php"], '
+                    'a[href*="/cas/login"], a[href*="/login/logout.php"]',
                     state='attached', timeout=9000)
             except Exception:
                 pass
@@ -168,8 +180,24 @@ def _visit_moodle(page, saved, attempted):
                 if attempted or not sign_in(page, saved):
                     raise HTTPException(409, _problem(page))
                 attempted = True
-                seen.discard(url)
-                pending.insert(0, url)
+                # sign_in already followed the service callback. Never replay it.
+                if login_screen(page):
+                    raise HTTPException(409, _problem(page))
+                if MOODLE not in pending:
+                    seen.discard(MOODLE)
+                    pending.insert(0, MOODLE)
+            if _on(page.url, MOODLE) and page.locator('body.notloggedin').count():
+                stage = 'M-LOGIN'
+                try:
+                    marker = ('a.login-identityprovider-btn, a[href*="/cas/login"]'
+                              if urlparse(page.url).path == '/login/index.php'
+                              else 'a[href*="/login/index.php"]')
+                    page.locator(marker).first.wait_for(state='attached', timeout=3500)
+                except Exception:
+                    pass
+                link = _route(page, MOODLE)
+                if link and link not in seen and link not in pending:
+                    pending.insert(0, link)
                 continue
             for frame in page.frames:
                 if not _on(frame.url, MOODLE):
@@ -203,7 +231,7 @@ def _visit_moodle(page, saved, attempted):
 def _guided_moodle(ctx):
     from time import monotonic, sleep
     page = ctx.new_page()
-    page.goto(MOODLE, wait_until='commit', timeout=35000)
+    page.goto(MOODLE_HOME, wait_until='commit', timeout=35000)
     script = (ROOT / 'portal' / 'enrolled.js').read_text(encoding='utf8')
     deadline = monotonic() + 120
     while ctx.pages and monotonic() < deadline:
@@ -226,6 +254,8 @@ def visit(url,ctx,saved):
     if url not in (FOOD,MOODLE):
         raise HTTPException(400,"سامانه نامعتبر است.")
     page=ctx.new_page()
+    if url == MOODLE:
+        return _visit_moodle(page, saved, False)
     attempted = False
     if saved and len(ctx.pages)==1 and page.url=='about:blank':
         _goto(page,CAS)
@@ -233,8 +263,6 @@ def visit(url,ctx,saved):
         if login_screen(page):
             raise HTTPException(409,_problem(page))
 
-    if url == MOODLE:
-        return _visit_moodle(page, saved, attempted)
     _goto(page,url)
     followed = set()
     for step in range(5):

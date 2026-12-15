@@ -40,7 +40,7 @@
   "static/ui.css": "28730a77cdeb60f10d8aec018386b744b3e79f1f851293fc59f38d87d2ad1b13",
   "static/ui.js": "29cb047de8c73de25c3e6c80e2a5f9f838f9a71814f7b82bb9125012f72fb9a6",
   "static/updates.js": "de3f154d94e8189f7b6fa178830fc95c793aaa7ac8f44c937e125da1b856ef52",
-  "static/version.txt": "723fac022ce11c806529bac33da15102ec340b4cbc56571af60f22a89f5907f8",
+  "static/version.txt": "0dd0af59c417e6680111e35a0cfd0ee9ed3013b5cb3fd572a416ccac88bc72d7",
   "storage.py": "0b90585f3749a3e978312b4303b4e2aae88ded6dd2568fcb5124306fa6ab99ec",
   "tests/classroom.cjs": "e729931f04f9d64374939929d40239ed20b9e6317f4b56a4f3f7651dbbcddcbb",
   "tests/desktop.cjs": "9f30bbec6b0c54a7bd3dcfafb0699aaa192eeecce1bfd01fdaf3f90b6f5d01d8",
@@ -52,12 +52,12 @@
   "tests/swap.cjs": "e9fd61aadb4618c02d577eb6d5d36c161c6b3758cda112543b7f78d654b393e7",
   "tests/test_classroom.py": "f5c08e38842d23d29c3af9ee89bb4ae7985b03aecea3ab302cc08c2717a3b6bc",
   "tests/test_food.py": "f910d7c6e319233a7fbae0fac3e934d4f99b00288c749163171d7f7b4bb027c8",
-  "tests/test_moodle.py": "6b498f43eb00ea9d1140260cb1930594bcd43a595dd228e5bdb2bd8843ed7255",
+  "tests/test_moodle.py": "a19beb9bb6b8ac4ce42dfc400a5fd00b4c10bfa58ac9ef00d535a14ee1eb994d",
   "tests/test_update.py": "8e4d42a07f31a0a2c4afdfe4aa91b3413279129e0800fd9117f66cc6ebe548f7",
   "tests/test_web.py": "67c487743d5c424b765dcae9d345a5d3e93a330c203088bd3e4523579b1b9b2c",
   "tests/ui.cjs": "25636e2d49e2b0113e2bdce6ae716af5c7058795d7c2791d2cb185ebece71c33",
   "tests/updates.cjs": "67c6a6856a1ff3977c0678f4644e0e2c2cf0514d3ae9b81a466950b5c173a22a",
   "tests/view.cjs": "ff8a2cadabc3f33bf3d26b6a805d61b46715292ef2ee225691d1c182c2eda9a5",
-  "university.py": "c9583de1b5e41acb3082a90acb53e202e7e87254c3b92de3c853ba4f13b81901",
+  "university.py": "0b6c3ed24cba8d7031fea7cc33bceebd3642a06b576d3353b776d8c8b621f123",
   "updater.py": "d50e86a6a68b1bb02e45f6bed03b03d991a0e855586501db76645321ecfb6dff"
 }
