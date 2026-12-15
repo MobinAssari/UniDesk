@@ -19,16 +19,26 @@ def run():
     if enabled:
         updater.recover(root)
     import main
+    main.app.state.desktop_mode = 'launcher' if enabled else 'custom'
     server=uvicorn.Server(uvicorn.Config(main.app,host='127.0.0.1',port=8766,access_log=False,proxy_headers=False))
     token=os.environ.pop('_UD_RESTART',None) or secrets.token_urlsafe(32)
     lock=threading.Lock()
     staged={}
 
     if enabled:
+        def authorized(request: Request):
+            key = request.headers.get('x-ud-desktop','').encode()
+            return (request.client.host=='127.0.0.1'
+                    and request.headers.get('origin')=='http://127.0.0.1:8766'
+                    and secrets.compare_digest(key,token.encode()))
+
+        @main.app.post('/api/desktop/check')
+        def check(request: Request):
+            return {'ready': authorized(request)}
+
         @main.app.post('/api/desktop/install')
         def install(request:Request, version:str):
-            if (request.client.host!='127.0.0.1' or request.headers.get('origin')!='http://127.0.0.1:8766'
-                or not secrets.compare_digest(request.headers.get('x-ud-desktop','').encode(),token.encode())):
+            if not authorized(request):
                 raise HTTPException(403,'از تب اصلی برنامه روی کامپیوتر استفاده کن.')
             if not lock.acquire(False):
                 raise HTTPException(409,'به‌روزرسانی در جریان است.')

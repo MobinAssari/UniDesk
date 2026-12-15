@@ -23,11 +23,12 @@
       const latest=(await response.text()).trim();
       const a=parts(latest),b=parts(current);
       const diff=a.map((n,i)=>n-b[i]).find(n=>n!==0)||0;
-      if(diff>0&&install&&install.onclick){
+      const ready=diff>0 && install?.onclick && await install.canInstall();
+      if(ready){
         install.dataset.version=latest;
         install.hidden=false;
       }
-      status.textContent=diff>0?'نسخهٔ جدید '+latest+' آمادهٔ دانلود است.':diff<0?'نسخهٔ در حال اجرا از نسخهٔ گیت‌هاب جدیدتر است.':'آخرین نسخه را داری.';
+      status.textContent=diff>0?'نسخهٔ جدید \u2066'+latest+'\u2069 آمادهٔ '+(ready?'نصب':'دانلود')+' است.':diff<0?'نسخهٔ در حال اجرا از نسخهٔ گیت‌هاب جدیدتر است.':'آخرین نسخه را داری.';
     }catch{
       status.textContent='بررسی نسخه ممکن نشد. اتصال به گیت‌هاب را بررسی کن یا از لینک دانلود مستقیم استفاده کن.';
     }finally{

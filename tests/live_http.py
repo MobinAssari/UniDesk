@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
    assert c.post('/auth/register',json={'email':'sample@example.com','password':'sample-passphrase-2'}).status_code==200
    h=c.get('/').text
    assert 'sample@example.com' in h
+   assert 'data-mode="direct"' in h
    c.headers['x-ud-page']=re.search('name="ud-page" content="(.*?)"',h)[1]
    for asset in re.findall('(?:src|href)="(/static/[^"]+)"',h):
     assert c.get(asset).status_code==200,asset

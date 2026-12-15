@@ -206,12 +206,13 @@
           <p>نسخهٔ در حال اجرا <bdi id="currentVersion" dir="ltr">UD_APP_VERSION</bdi></p>
           <div class="updateActions">
             <button type="button" class="secondary" id="checkUpdate">بررسی نسخهٔ جدید</button>
-            <button type="button" class="primary" id="installDesktopUpdate" hidden>نصب و اجرای دوباره</button>
+            <button type="button" class="primary" id="installDesktopUpdate" data-mode="UD_DESKTOP_MODE" hidden>نصب و اجرای دوباره</button>
             <a class="primary" id="downloadUpdate" href="https://github.com/MobinAssari/UniDesk/archive/refs/heads/main.zip" rel="noopener noreferrer" target="_blank">دانلود آخرین نسخه از گیت‌هاب</a>
           </div>
           <p role="status" id="updateStatus" aria-live="polite"></p>
+          <p id="installReason" aria-live="polite">وضعیت نصب خودکار مشخص نشد. صفحه را تازه کن یا راهنمای نصب دستی را ببین.</p>
           <p>فایل ZIP شامل آخرین کد شاخهٔ <bdi>main</bdi> است. دانلود، برنامه را نصب نمی‌کند و تغییری در سرور نمی‌دهد.</p>
-          <details><summary>چطور به‌روزرسانی کنم؟</summary>
+          <details><summary>راهنمای نصب دستی</summary>
             <p>اگر از سایت استفاده می‌کنی، مدیر سرور به‌روزرسانی را انجام می‌دهد. برای نصب شخصی، برنامه را ببند، از <bdi>web-data</bdi> پشتیبان بگیر و محتویات پوشهٔ <bdi>UniDesk-main</bdi> را در پوشهٔ برنامه کپی کن. فایل <bdi>.env</bdi> و داده‌ها را نگه دار و دوباره برنامه را اجرا کن.</p>
             <a href="https://github.com/MobinAssari/UniDesk" target="_blank" rel="noopener noreferrer">مشاهدهٔ مخزن و راهنمای نصب</a>
           </details>
@@ -283,4 +284,4 @@
 </dialog>
 <div id="toast" role="status" class="toast"></div>
 <script src="/static/app.js?v=3.0.1"></script>
-<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.0.0"></script><script src="/static/updates.js?v=3.0.0"></script><script src="/static/desktop.js?v=3.0.0"></script><script src="/static/chat.js?v=3.0.1"></script></body></html>
+<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.0.0"></script><script src="/static/updates.js?v=3.0.2"></script><script src="/static/desktop.js?v=3.0.2"></script><script src="/static/chat.js?v=3.0.1"></script></body></html>
