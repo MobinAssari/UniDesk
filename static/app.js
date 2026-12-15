@@ -386,7 +386,7 @@ async function working(message,fn,output='foodInfo'){
 $('filters').onclick=()=>{renderFoodVenuePrefs();$('venueDialog').showModal()};
 
 $('syncCourses').onclick=()=>working('در حال خواندن درس‌ها…',async()=>{
-  const data=await postLocal('/api/connectors/aut/sync');window.updateStamps?.();await loadAll();return data.message;
+  const data=await postLocal('/api/connectors/aut/sync');document.dispatchEvent(new CustomEvent('ud-courses-synced'));window.updateStamps?.();await loadAll();return data.message;
 },'uniStatus');
 $('foodRefresh').onclick=()=>working('در حال دریافت منوی دو هفته از دانشگاه…',async()=>{
   const data=await postLocal('/api/food/sync');window.updateStamps?.();await loadFoodData();await window.refreshBook?.();selectedDate='';

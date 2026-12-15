@@ -1,4 +1,4 @@
-(async function extractCurrentPage() {
+(async function extractCurrentPage(enrollment) {
   const host = location.hostname.toLowerCase();
   const pageUrl = location.href;
   const pageTitle = document.title || '';
@@ -134,24 +134,13 @@
       if (!course?.name || !course?.external_id) return;
       if (!courses.some(x => x.external_id === course.external_id)) courses.push(course);
     };
-    const isDashboard = location.pathname.startsWith('/my/') || !!document.querySelector('[data-region="courses-view"]');
+    const isDashboard = Array.isArray(enrollment?.courses);
     const isAssignment = document.body?.id === 'page-mod-assign-view' || location.pathname.includes('/mod/assign/view.php');
     const isCourse = document.body?.id?.startsWith('page-course-view') || location.pathname.includes('/course/view.php');
 
     if (isDashboard) {
-      for (const card of document.querySelectorAll('[data-region="courses-view"] [data-region="course-content"], [data-region="courses-view"] .course-card')) {
-        const a = card.querySelector('a.coursename[href*="/course/view.php?id="], a[href*="/course/view.php?id="]');
-        if (!a) continue;
-        const id = card.getAttribute('data-course-id') || getId(a.href);
-        const nameNode = a.querySelector('.multiline');
-        const name = clean(nameNode?.getAttribute('title') || nameNode?.querySelector('[aria-hidden="true"]')?.innerText || a.getAttribute('title') || a.innerText, 180);
-        addCourse({ external_id: id, name, url: a.href });
-      }
-      if (!courses.length) {
-        for (const a of document.querySelectorAll('a[href*="/course/view.php?id="]')) {
-          if (onlyLocalMoodleUrl(a.href)) addCourse({external_id:getId(a.href), name:clean(a.innerText,180), url:a.href});
-        }
-      }
+      enrollment.courses.forEach(addCourse);
+      result.enrollment_complete = enrollment.complete;
     } else if (isCourse) {
       const id = courseIdFromBody();
       const name = clean(document.querySelector('#page-header h1, h1')?.innerText || pageTitle, 180);

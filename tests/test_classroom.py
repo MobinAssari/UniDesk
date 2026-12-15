@@ -115,7 +115,10 @@ class Classroom(unittest.TestCase):
         self.assertIn('form hidden class="profile-form" id="autForm"',self.a.get('/').text)
  def test_local_sync(self):
     ctx=storage.identity.set(self.u)
-    try:chat.local_sync([dict(name='sample',external_id='12345')])
+    try:
+        chat.local_sync([dict(name='sample',external_id='12345')])
+        chat.local_sync([dict(name='second',external_id='12346')],complete=False)
+        self.assertEqual(self.a.get('/api/chat/'+chat.room_id('local:12346')+'/feed').status_code,200)
     finally:storage.identity.reset(ctx)
     rid=chat.room_id('local:12345')
     self.assertEqual(self.a.get('/api/chat/'+rid+'/feed').status_code,200)

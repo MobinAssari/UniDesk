@@ -658,7 +658,7 @@ def _save_browser(payload: BrowserImportIn):
                 local_id = int(row["id"])
                 conn.execute("UPDATE courses SET name=? WHERE id=?", (name, local_id))
             else:
-                row = conn.execute("SELECT id FROM courses WHERE name=? LIMIT 1", (name,)).fetchone()
+                row = conn.execute("SELECT id FROM courses WHERE name=? AND (COALESCE(code,'')='' OR ?='') LIMIT 1", (name, code)).fetchone()
                 if row:
                     local_id = int(row["id"])
                     if code:
@@ -1381,12 +1381,14 @@ def sync_aut_moodle():
         return _sync_courses()
 
 def _sync_courses():
-    data = university.run(lambda: university.read(university.MOODLE))
+    data = university.run(lambda: university.read(university.MOODLE), courses=True)
     if not data.get("courses") or data.get("platform") != "aut_moodle":
         raise HTTPException(422, "درسی پیدا نشد. ورود به Moodle و نمایش درس‌ها را بررسی کن.")
     result = _save_browser(BrowserImportIn(**data))
-    if not auth.remote and not storage.URL and not data.get("incomplete"):
-        classroom.local_sync(data["courses"])
+    if not auth.remote and not storage.URL:
+        classroom.local_sync(data["courses"], complete=bool(data.get("enrollment_complete")))
+    if not data.get("enrollment_complete"):
+        result["message"] += " فهرست از صفحهٔ مودل خوانده شد و ممکن است کامل نباشد."
     set_setting("last_sync_courses", str(int(time.time())))
     if data.get("incomplete"):
         result["message"] += " بعضی درس‌ها یا جزئیات تکالیف کامل دریافت نشدند."

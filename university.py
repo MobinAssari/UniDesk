@@ -16,7 +16,7 @@ from storage import db
 pool=ThreadPoolExecutor(max_workers=3)
 capacity=BoundedSemaphore(9)
 
-def run(job):
+def run(job, *, courses=False):
     if not capacity.acquire(False):
         raise HTTPException(429,"صف دانشگاه پر است. کمی بعد تلاش کن.")
     try:
@@ -24,6 +24,8 @@ def run(job):
     except HTTPException:
         raise
     except Exception:
+        if courses:
+            raise HTTPException(502,"ارتباط با مودل کامل نشد. دوباره دریافت درس‌ها را بزن.") from None
         raise HTTPException(502,"پاسخ دانشگاه دریافت نشد. پیش از تکرار ثبت، منو را دوباره بگیر.") from None
     finally:
         capacity.release()
@@ -87,8 +89,6 @@ def _ready(page, target):
         if target == FOOD:
             if frame.locator('#PersonGroup').count() and frame.locator('#Restaurant').count():
                 return frame
-        elif frame.locator('a[href*="/course/view.php?id="], [data-region="courses-view"]').count():
-            return frame
 
 
 def _route(page, target):
@@ -103,7 +103,7 @@ def _route(page, target):
             service = parse_qs(urlparse(href).query).get('service', [''])[0]
             if _on(service,target):
                 return href
-    paths = ('/reserves','/reserves/index') if target == FOOD else ('/my',)
+    paths = ('/reserves','/reserves/index') if target == FOOD else ('/my/courses.php','/my')
     for href in links:
         if _on(href,target) and urlparse(href).path.lower().rstrip('/') in paths and href != page.url:
             return href
@@ -128,8 +128,48 @@ def _problem(page):
     if host == 'food.aut.ac.ir':
         return 'سامانه تغذیه باز شد اما فرم رزرو آماده نشد. این مرحله را در خود سامانهٔ تغذیه بررسی کن.'
     if host == 'courses.aut.ac.ir':
-        return 'سامانه درس‌ها باز شد ولی فهرست درس‌ها پیدا نشد. سامانه را بررسی کن.'
+        return 'از مودل فهرستی دریافت نشد. در «درس‌های من» بررسی کن که با حساب دانشگاه وارد شده‌ای و درس‌ها نمایش داده می‌شوند. فهرست قبلی حفظ شد.'
     return 'انتقال از ورود مرکزی به سامانه دانشگاه کامل نشد. بعداً دوباره تلاش کن.'
+
+
+def _visit_moodle(page, saved, attempted):
+    script = (ROOT / 'portal' / 'enrolled.js').read_text(encoding='utf8')
+    pending = [MOODLE + 'courses.php', MOODLE]
+    seen = set()
+    for _ in range(7):
+        if not pending:
+            break
+        url = pending.pop(0)
+        if url in seen:
+            continue
+        seen.add(url)
+        try:
+            _goto(page, url)
+            page.wait_for_timeout(450)
+            if login_screen(page):
+                if attempted or not sign_in(page, saved):
+                    raise HTTPException(409, _problem(page))
+                attempted = True
+                seen.discard(url)
+                pending.insert(0, url)
+                continue
+            for frame in page.frames:
+                if not _on(frame.url, MOODLE):
+                    continue
+                try:
+                    result = frame.evaluate(script)
+                except Exception:
+                    continue
+                if result and result.get('courses') and _on(frame.url, MOODLE):
+                    return frame, result
+            link = _route(page, MOODLE)
+            if link and link not in seen and link not in pending:
+                pending.insert(0, link)
+        except HTTPException:
+            raise
+        except Exception:
+            continue
+    raise HTTPException(409, _problem(page))
 
 
 def visit(url,ctx,saved):
@@ -143,6 +183,8 @@ def visit(url,ctx,saved):
         if login_screen(page):
             raise HTTPException(409,_problem(page))
 
+    if url == MOODLE:
+        return _visit_moodle(page, saved, attempted)
     _goto(page,url)
     followed = set()
     for step in range(5):
@@ -188,8 +230,6 @@ def visit(url,ctx,saved):
             }""", timeout=12000)
         except Exception:
             raise HTTPException(422,'گروه یا رستوران آماده نیست. این مرحله را در خود سامانهٔ تغذیه بررسی کن.') from None
-    else:
-        ready.locator('a[href*="/course/view.php?id="]').first.wait_for(state='attached',timeout=15000)
     return ready
 
 
@@ -214,6 +254,8 @@ def read(url,payload=None):
         try:
             ctx=browser.new_context(timezone_id="Asia/Tehran")
             page=visit(url,ctx,creds)
+            if url == MOODLE:
+                page, payload = page
             with db() as c:
                 c.execute("INSERT INTO settings(key,value) VALUES('linked_aut',?) ON CONFLICT(key) DO NOTHING",(account.binding(creds[0]),))
             return extract(page,url,payload)

@@ -303,6 +303,7 @@ document.addEventListener('ud-page',e=>{
 });
 setInterval(()=>{if(!document.hidden&&active&&room)refresh()},2500);
 setInterval(()=>{if(!document.hidden)refreshRooms().catch(()=>{})},14000);
+document.addEventListener('ud-courses-synced',()=>refreshRooms().catch(fail));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshRooms().catch(fail);refresh(true)}});
 refreshRooms().catch(fail);
 if(location.hash.startsWith("#join="))sessionStorage.setItem("udInvite",location.hash.slice(6));const invite=sessionStorage.getItem('udInvite');

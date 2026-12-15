@@ -36,7 +36,7 @@ def add(c,rid,uid,source,role='member'):
     if source!='invite':
         c.execute("UPDATE chat_members SET role='member',source=? WHERE rid=? AND uid=? AND role='pending'",(source,rid,uid))
 
-def local_sync(courses):
+def local_sync(courses, complete=True):
     if storage.URL or not courses:return
     schedule={}
     with storage.db() as db:
@@ -62,7 +62,7 @@ def local_sync(courses):
             add(c,rid,identity.get(),'local')
             valid.add(rid)
         for row in c.execute("SELECT rid FROM chat_members WHERE uid=? AND source='local' AND role='member'",(identity.get(),)).fetchall():
-            if row['rid'] not in valid:
+            if complete and row['rid'] not in valid:
                 c.execute("UPDATE chat_members SET role='expired' WHERE rid=? AND uid=?",(row['rid'],identity.get()))
         for rid in valid:
             c.execute("UPDATE chat_members SET role='member' WHERE rid=? AND uid=? AND role='expired' AND source='local'",(rid,identity.get()))
