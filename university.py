@@ -103,6 +103,15 @@ def _route(page, target):
             service = parse_qs(urlparse(href).query).get('service', [''])[0]
             if _on(service,target):
                 return href
+    if target == MOODLE and _on(page.url, MOODLE):
+        for href in links:
+            parsed = urlparse(href)
+            if not _on(href, MOODLE) or href == page.url:
+                continue
+            if parsed.path.lower() == '/auth/cas/login.php' or (
+                    parsed.path.lower() == '/login/index.php' and
+                    'cas' in parse_qs(parsed.query.lower()).get('authcas', [])):
+                return href
     paths = ('/reserves','/reserves/index') if target == FOOD else ('/my/courses.php','/my')
     for href in links:
         if _on(href,target) and urlparse(href).path.lower().rstrip('/') in paths and href != page.url:
@@ -134,7 +143,8 @@ def _problem(page):
 
 def _visit_moodle(page, saved, attempted):
     script = (ROOT / 'portal' / 'enrolled.js').read_text(encoding='utf8')
-    pending = [MOODLE + 'courses.php', MOODLE]
+    pending = [MOODLE, MOODLE + 'courses.php']
+    stage = 'M-NAV'
     seen = set()
     for _ in range(7):
         if not pending:
@@ -144,8 +154,16 @@ def _visit_moodle(page, saved, attempted):
             continue
         seen.add(url)
         try:
-            _goto(page, url)
-            page.wait_for_timeout(450)
+            # Some dashboard assets can stall DOMContentLoaded even after the list appears.
+            page.goto(url, wait_until='commit', timeout=35000)
+            try:
+                page.wait_for_selector(
+                    'input[type=password], [data-block="course_list"] a[href*="course/view.php"], '
+                    'select.cal_courses_flt option:nth-child(2), [data-region="course-content"], '
+                    'body.notloggedin, a[href*="/cas/login"]',
+                    state='attached', timeout=9000)
+            except Exception:
+                pass
             if login_screen(page):
                 if attempted or not sign_in(page, saved):
                     raise HTTPException(409, _problem(page))
@@ -159,9 +177,13 @@ def _visit_moodle(page, saved, attempted):
                 try:
                     result = frame.evaluate(script)
                 except Exception:
+                    stage = 'M-READ'
                     continue
-                if result and result.get('courses') and _on(frame.url, MOODLE):
+                if not _on(frame.url, MOODLE):
+                    continue
+                if result and result.get('courses'):
                     return frame, result
+                stage = 'M-LOGIN' if not result else 'M-EMPTY'
             link = _route(page, MOODLE)
             if link and link not in seen and link not in pending:
                 pending.insert(0, link)
@@ -169,7 +191,35 @@ def _visit_moodle(page, saved, attempted):
             raise
         except Exception:
             continue
-    raise HTTPException(409, _problem(page))
+    messages = {
+        'M-NAV': 'صفحهٔ مودل باز نشد.',
+        'M-READ': 'خواندن صفحهٔ مودل کامل نشد.',
+        'M-LOGIN': 'مودل هنوز صفحهٔ ورود را نشان می‌دهد.',
+        'M-EMPTY': 'میز کار مودل فهرست قابل خواندن نداشت.',
+    }
+    raise HTTPException(409, f"{messages[stage]} فهرست قبلی حفظ شد. ({stage})")
+
+
+def _guided_moodle(ctx):
+    from time import monotonic, sleep
+    page = ctx.new_page()
+    page.goto(MOODLE, wait_until='commit', timeout=35000)
+    script = (ROOT / 'portal' / 'enrolled.js').read_text(encoding='utf8')
+    deadline = monotonic() + 120
+    while ctx.pages and monotonic() < deadline:
+        for tab in ctx.pages:
+            if not _on(tab.url, MOODLE) or not urlparse(tab.url).path.startswith('/my/'):
+                continue
+            try:
+                if not tab.locator('a[href*="/login/logout.php"], body#page-my-index:not(.notloggedin) [data-block="course_list"]').count():
+                    continue
+                result = tab.main_frame.evaluate(script)
+                if result and result.get('courses') and _on(tab.url, MOODLE):
+                    return tab.main_frame, result
+            except Exception:
+                continue
+        sleep(0.7)
+    raise HTTPException(409, "پنجره بسته شد یا زمان ورود تمام شد. فهرست قبلی حفظ شد. (M-WINDOW)")
 
 
 def visit(url,ctx,saved):
@@ -233,7 +283,8 @@ def visit(url,ctx,saved):
     return ready
 
 
-def read(url,payload=None):
+def read(url,payload=None,*,guided=False):
+    guided = guided and url == MOODLE and account.enabled
     creds=account.read()
     if not creds:
         raise HTTPException(409,"در پروفایل دوباره به حساب دانشگاه متصل شو.")
@@ -245,7 +296,7 @@ def read(url,payload=None):
     with sync_playwright() as driver:
         for channel in ("chrome","msedge",None):
             try:
-                browser=driver.chromium.launch(channel=channel,headless=True)
+                browser=driver.chromium.launch(channel=channel,headless=not guided)
                 break
             except Exception:
                 continue
@@ -253,7 +304,7 @@ def read(url,payload=None):
             raise HTTPException(503,"مرورگر Chromium روی سرور نصب نیست.")
         try:
             ctx=browser.new_context(timezone_id="Asia/Tehran")
-            page=visit(url,ctx,creds)
+            page=_guided_moodle(ctx) if guided else visit(url,ctx,creds)
             if url == MOODLE:
                 page, payload = page
             with db() as c:

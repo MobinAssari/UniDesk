@@ -385,9 +385,25 @@ async function working(message,fn,output='foodInfo'){
 }
 $('filters').onclick=()=>{renderFoodVenuePrefs();$('venueDialog').showModal()};
 
-$('syncCourses').onclick=()=>working('در حال خواندن درس‌ها…',async()=>{
-  const data=await postLocal('/api/connectors/aut/sync');document.dispatchEvent(new CustomEvent('ud-courses-synced'));window.updateStamps?.();await loadAll();return data.message;
-},'uniStatus');
+function syncCourses(guided=false){
+  const progress=guided?'تا دو دقیقه فرصت داری در پنجرهٔ مودل با همان حساب دانشگاه وارد «میز کار» شوی. پنجره را نبند تا دریافت تمام شود.':'در حال خواندن درس‌ها و تکالیف از مودل…';
+  return working(progress,async()=>{
+    $('guidedCourses').hidden=true;
+    $('syncCourses').disabled=true;
+    try{
+      const data=await postLocal('/api/connectors/aut/sync'+(guided?'?guided=true':''));
+      document.dispatchEvent(new CustomEvent('ud-courses-synced'));
+      window.updateStamps?.();
+      await loadAll();
+      return data.message;
+    }catch(error){
+      $('guidedCourses').hidden=false;
+      throw error;
+    }finally{$('syncCourses').disabled=false}
+  },'uniStatus');
+}
+$('syncCourses').onclick=()=>syncCourses();
+$('guidedCourses').onclick=()=>syncCourses(true);
 $('foodRefresh').onclick=()=>working('در حال دریافت منوی دو هفته از دانشگاه…',async()=>{
   const data=await postLocal('/api/food/sync');window.updateStamps?.();await loadFoodData();await window.refreshBook?.();selectedDate='';
   $('credit').textContent=data.credit_rial!=null?'اعتبار هنگام دریافت · '+fa(data.credit_rial/10)+' تومان':'';

@@ -12,6 +12,30 @@
     courses.set(id, {external_id:id, name, url:origin+'/course/view.php?id='+id});
     return true;
   }
+  // AUT renders the personal course list and calendar before the async cards.
+  const overview = document.querySelector('[data-region="courses-view"][data-totalcoursecount]');
+  const total = Number(overview?.dataset.totalcoursecount);
+  function dashboard() {
+    if (!personal) return;
+    const block = document.querySelector('[data-block="course_list"],.block_course_list');
+    for (const a of block?.querySelectorAll('a[href*="course/view.php"]') || []) {
+      let u;
+      try { u = new URL(a.href, location.href) } catch { continue }
+      if (u.origin===origin && u.pathname==='/course/view.php')
+        add(u.searchParams.get('id'), a.textContent.trim() || a.title);
+    }
+    const filter = document.querySelector('select.cal_courses_flt[name="course"],select[id^="calendar-course-filter-"]');
+    for (const item of filter?.options || []) add(item.value,item.textContent);
+    for (const card of overview?.querySelectorAll('[data-region="course-content"][data-course-id]') || []) {
+      const title = card.querySelector('a.coursename .multiline[title]');
+      if (title) add(card.dataset.courseId,title.title);
+    }
+  }
+  dashboard();
+  if (courses.size && courses.size===total && total<=100)
+    return {courses:[...courses.values()],complete:true};
+  const fromDashboard = new Map(courses);
+  courses.clear();
   // Ask Moodle in the signed-in page, independent of dashboard filters.
   if (typeof window.require === 'function' && (personal || window.M?.cfg?.userid > 0)) {
     let timer;
@@ -32,7 +56,7 @@
         }
         const next = Number(page.nextoffset ?? offset + page.courses.length);
         if (!page.courses.length || (page.courses.length < 50 && next-offset < 50)) {
-          if (courses.size && valid && courses.size<=100) return {courses:[...courses.values()],complete:true};
+          if (courses.size && valid && courses.size<=100 && (!total || total===courses.size) && [...fromDashboard.keys()].every(id=>courses.has(id))) return {courses:[...courses.values()],complete:true};
           break;
         }
         if (!Number.isSafeInteger(next) || next<=offset) break;
@@ -41,9 +65,11 @@
     } catch { /* Older installations may expose only the HTML overview. */ }
     finally { clearTimeout(timer) }
   }
+  for (const course of fromDashboard.values()) add(course.external_id,course.name);
   // Cards may be hydrated after DOMContentLoaded. A visible subset is never authoritative.
   const cards = '[data-course-id],.coursebox[data-courseid],.course-card[data-courseid]';
   for (let i=0; i<20; i++) {
+    dashboard();
     for (const el of document.querySelectorAll('a[href*="course/view.php"],'+cards)) {
       if (!personal && !el.closest(region)) continue;
       const link = el.matches('a[href]') ? el : el.querySelector('a[href*="course/view.php"]');
@@ -58,7 +84,7 @@
       add(id, label?.title || label?.innerText || label?.textContent || link?.title ||
         link?.innerText || link?.getAttribute('aria-label') || el.dataset.courseName);
     }
-    if (courses.size || (!personal && !document.querySelector(region))) break;
+    if ((courses.size && (!total || courses.size>=total)) || (!personal && !document.querySelector(region))) break;
     await new Promise(resolve=>setTimeout(resolve,300));
   }
   return {courses:[...courses.values()].slice(0,100),complete:false};

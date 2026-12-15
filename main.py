@@ -1378,12 +1378,12 @@ def forget_university():
 
 
 @app.post("/api/connectors/aut/sync")
-def sync_aut_moodle():
+def sync_aut_moodle(guided:bool=False):
     with observe("courses") as metric, _food_change():
-        return _sync_courses()
+        return _sync_courses(guided)
 
-def _sync_courses():
-    data = university.run(lambda: university.read(university.MOODLE), courses=True)
+def _sync_courses(guided=False):
+    data = university.run(lambda: university.read(university.MOODLE, guided=guided), courses=True)
     if not data.get("courses") or data.get("platform") != "aut_moodle":
         raise HTTPException(422, "درسی پیدا نشد. ورود به Moodle و نمایش درس‌ها را بررسی کن.")
     result = _save_browser(BrowserImportIn(**data))

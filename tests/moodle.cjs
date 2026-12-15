@@ -32,6 +32,32 @@ const discover=script('enrolled');
  assert.equal(data.courses.length,2);
  assert.equal(data.courses[0].url,origin+'/course/view.php?id=42');
  assert.equal(data.courses[1].external_id,'37');
+ // The same four courses are rendered in three dashboard blocks.
+ location.pathname='/my/';
+ const rows=['درس الف','درس ب','درس ج','درس د'].map((textContent,i)=>({
+   value:String(i+10),textContent,href:origin+'/course/view.php?id='+(10+i),title:'کد قدیمی'
+ }));
+ const list={querySelectorAll:()=>[...rows,a('https://example.org/course/view.php?id=99')]};
+ const calendar={options:[{value:'1',textContent:'همهٔ درس‌ها'},...rows]};
+ const overview={dataset:{totalcoursecount:'4'},querySelectorAll:()=>rows.map(item=>({
+   dataset:{courseId:item.value},querySelector:()=>({title:item.textContent})
+ }))};
+ document.querySelectorAll=()=>[];
+ let requests=0;
+ window.require=(_,ok,fail)=>{requests++;fail()};
+ for(const source of ['all','list','calendar','cards']){
+   document.querySelector=s=>{
+     if(s.includes('data-totalcoursecount'))return source==='all'||source==='cards'?overview:{...overview,querySelectorAll:()=>[]};
+     if(s.includes('course_list') && ['list','all'].includes(source))return list;
+     if(s.includes('cal_courses_flt') && ['calendar','all'].includes(source))return calendar;
+     return null;
+   };
+   const value=await discover();
+   assert.equal(value.complete,true);
+   assert.deepEqual(Array.from(value.courses,c=>c.name),rows.map(r=>r.textContent));
+   assert.deepEqual(Array.from(value.courses,c=>c.url),rows.map(r=>r.href));
+ }
+ assert.equal(requests,0);
  window.M.cfg.userid=0;
  assert.equal(await discover(),null);
  console.log('Moodle discovery and fallback OK');
