@@ -3,7 +3,20 @@ import os,time,threading
 from fastapi import HTTPException
 from storage import session_id
 
-enabled=os.getenv("ENABLE_AUT","0" if os.getenv("PUBLIC_ORIGIN") else "1")=="1"
+enabled=not (os.getenv("PUBLIC_ORIGIN") or os.getenv("DATABASE_URL")) and os.getenv("ENABLE_AUT","1")=="1"
+
+def binding(name):
+    import hashlib,secrets
+    salt=secrets.token_hex(16)
+    return "id3:"+salt+":"+hashlib.scrypt(name.encode(),salt=bytes.fromhex(salt),n=32768,r=8,p=3,maxmem=67108864).hex()
+
+def matches(stored,name):
+    import hashlib,secrets
+    if not stored.startswith("id3:"):
+        return stored==name
+    _,salt,key=stored.split(":")
+    return secrets.compare_digest(key,hashlib.scrypt(name.encode(),salt=bytes.fromhex(salt),n=32768,r=8,p=3,maxmem=67108864).hex())
+
 _values={}
 _lock=threading.Lock()
 

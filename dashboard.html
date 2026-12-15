@@ -4,18 +4,18 @@
   <meta name="ud-page" content="PAGE_TOKEN">
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>UniDesk | مدیریت ترم</title>
-  <link rel="stylesheet" href="/static/style.css?v=2.5.0">
+  <link rel="stylesheet" href="/static/style.css?v=3.0.0">
 <meta name="theme-color" content="#101b2c">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/ud192.png">
-<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=2.5.0"></head>
+<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.0.0"><link rel="stylesheet" href="/static/chat.css?v=3"></head>
 <body>
 <div class="app-shell">
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">U</div><div><b>UniDesk</b><small>مدیریت ترم تحصیلی</small></div></div>
     <div class="nav-label">فضای کار</div>
     <button class="nav active" data-page="home"><span>⌂</span> داشبورد</button>
-    <button class="nav" data-page="tasks"><span>◷</span> تمرین‌ها و ددلاین‌ها</button>
+    <button class="nav" data-page="chat"><span>◯</span>گفتگوی کلاس‌ها <i id="chatBadge" class="nav-badge" hidden></i></button><button class="nav" data-page="tasks"><span>◷</span> تمرین‌ها و ددلاین‌ها</button>
     <button class="nav" data-page="schedule"><span>▣</span> برنامه هفته</button>
     <button class="nav" data-page="calendar"><span>▦</span> تقویم شمسی</button>
     <button class="nav" data-page="food"><span>🍽</span> غذا و رزرو</button>
@@ -53,7 +53,7 @@
         <div class="guideButtons"><button id="stepAction" class="primary"></button><button id="stepBack" class="secondary">قبلی</button><button id="stepNext" class="secondary">بعدی</button></div>
       </section>
       <div class="connectionRow"><button data-go="profile" id="connectionInfo">بررسی اتصال دانشگاه…</button><button data-go="food" id="stampFood">منوی غذا</button><button data-go="settings" id="stampCourses">درس‌ها</button></div>
-      <div id="dayFocus" class="pending" aria-busy="true">
+      <div id="chatWidget" hidden></div><div id="dayFocus" class="pending" aria-busy="true">
         <button data-go="schedule"><small>برنامهٔ امروز</small><b id="nextSession">—</b><span id="nextTime"></span></button>
         <button data-go="tasks"><small>نزدیک‌ترین مهلت</small><b id="nextTask">—</b><span id="nextDue"></span></button>
         <button data-go="food"><small>رزروهای این هفته</small><b id="weekBooked">—</b><span id="weekDraft"></span></button>
@@ -180,9 +180,10 @@
 <button type="button" id="install" class="secondary">نصب روی دستگاه</button><small id="installHint"></small>
 <div id="profileStatus" class="status"></div><button class="secondary" id="logoutAll" type="button">خروج از همهٔ دستگاه‌ها</button></div></div>      <div class="panel profile-panel">
         <div class="profile-avatar">AUT</div>
-        <form class="profile-form" id="autForm" method="post" autocomplete="off">
+        <p HOSTED_INFO>این سرور رمز دانشگاه را نمی‌گیرد. برای عضویت خودکار در گفتگوی کلاس، ایمیل ثبت‌شده در درس را تأیید کن یا از نماینده لینک بگیر.</p>
+        <form AUT_VISIBILITY class="profile-form" id="autForm" method="post" autocomplete="off">
           <h3>اتصال دانشگاه · CAS</h3>
-          <small>این اتصال برای غذا و درس‌هاست. رمز به سرور یونی‌دسک فرستاده می‌شود و حداکثر یک ساعت در حافظه می‌ماند. فقط روی سرور مورداعتماد متصل شو.</small>
+          <small>این اتصال برای غذا و درس‌هاست. در اجرای شخصی، اطلاعات ورود حداکثر یک ساعت در حافظهٔ همین دستگاه می‌ماند.</small>
           <label for="autName">نام کاربری دانشگاه</label>
           <input id="autName" dir="ltr" maxlength="128" required autocomplete="off" spellcheck="false">
           <label for="autSecret">رمز عبور</label>
@@ -217,7 +218,39 @@
         </section>
       </div>
     </section>
-    <section class="page" id="page-admin">
+    <section id="page-chat" class="page">
+<div class="chatlayout" id="chatLayout">
+ <aside id="chatRooms"><h2>کلاس‌های من</h2><p class="chhint">فقط اعضای هر کلاس به گفتگوی آن دسترسی دارند.</p><div id="roomList"></div>
+ <details id="joinBox"><summary>لینک دعوت دارم</summary><form id="joinForm"><input required id="inviteInput" placeholder="لینک دعوت" dir="ltr"><input required id="joinName" maxlength="35" placeholder="نام برای تأیید نماینده"><button>درخواست عضویت</button></form></details></aside>
+ <div id="chooseRoom">از فهرست، کلاس موردنظرت را انتخاب کن.</div>
+ <article id="conversation" hidden>
+  <div class="chrow"><button id="leaveRoom">کلاس‌ها ←</button><div class="chgrow"><b id="roomName"></b><small id="roomStatus"></small></div><button id="muteRoom">بی‌صدا</button></div>
+  <div class="chbar" id="chatTabs"><button data-pane="messages">گفتگو</button><button data-pane="pulse">نبض کلاس</button><button data-pane="boards">عکس تخته</button><button data-pane="highlights">محبوب‌ها</button><button data-pane="people">اعضا</button><button data-pane="prefs">هویت من</button></div>
+  <div id="roomNotice" role="status"></div>
+  <div id="chatExtra" hidden></div>
+  <div id="messagePane">
+    <div id="pinned"></div><div id="chatFlow" tabindex="0"></div>
+    <div id="quickPulse" class="chbar"></div>
+    <form id="sendChat"><div id="replyLine"></div>
+     <div class="chrow"><label class="chcheck"><input type="checkbox" id="asAnon">ناشناس</label><span id="postingAs"></span><label class="chcheck"><input id="isBoard" type="checkbox">عکس تخته</label></div>
+     <div class="chrow"><label class="chpick">عکس<input id="messageFile" type="file" accept="image/jpeg,image/png,image/webp"></label><textarea rows="1" class="chgrow" maxlength="1500" id="messageText" placeholder="پیامت رو بنویس…"></textarea><button class="primary" id="sendNow">ارسال</button></div>
+     <small id="fileName"></small>
+    </form>
+  </div>
+ </article>
+</div></section>
+<section class="page" id="page-admin"><div class="panel"><details><summary>تنظیم کلاس و فهرست عضویت خودکار</summary>
+<form id="classSetup"><p>ترم، شناسهٔ درس و گروه با هم کلاس را مشخص می‌کنند. با تکرار همین سه مقدار، برنامه و نمایندهٔ کلاس به‌روز می‌شوند.</p>
+<label>عنوان درس<input required name="title" maxlength="120"></label>
+<label>ترم<input required name="term" placeholder="۱۴۰۵-۱"></label>
+<label>شناسهٔ درس در مودل<input required name="course" dir="ltr"></label>
+<label>گروه<input required name="group"></label>
+<label>ایمیل نمایندهٔ ثبت‌نام‌شده<input required name="moderator" type="email" dir="ltr"></label>
+<label>زمان‌ها به وقت تهران، هر خط یک بازه، شنبه ۰ تا جمعه ۶<textarea dir="ltr" name="slots" placeholder="0,10:00,11:30"></textarea></label>
+<label>فهرست تأییدشدهٔ ایمیل‌های گروه، هر خط یک ایمیل<textarea name="emails" dir="ltr"></textarea></label>
+<p>فهرست جدید جایگزین فهرست خودکار قبلی می‌شود. برای حفظ فهرست فعلی این قسمت را خالی بگذار.</p>
+<button class="primary">ثبت مشخصات کلاس</button><p role="status" id="classSetupStatus"></p></form></details>
+<h3>گزارش‌های گفتگو</h3><div id="chatReports"></div></div>
 <div class="toolbar"><div><h2>وضعیت یونی‌دسک</h2><p id="admStamp" role="status"></p></div><button class="secondary" id="admRefresh">به‌روزرسانی</button></div>
 <div class="admMetrics" id="admMetrics"></div>
 <div class="panel"><h3>ارتباط با دانشگاه · ۷ روز اخیر</h3><p id="admConnector"></p><div id="admOps"></div><p id="admErrors"></p></div>
@@ -240,6 +273,7 @@
 <dialog id="courseDialog"><form method="dialog" id="courseForm"><div class="dialog-head"><h3>افزودن درس</h3><button class="x" value="cancel">×</button></div><label>نام درس<input id="courseName" required></label><label>کد یا نام کوتاه<input id="courseCode"></label><label>رنگ درس<input id="courseColor" type="color" value="#64748b"></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveCourse" value="default">ذخیره درس</button></div></form></dialog>
 <dialog id="noteDialog"><form method="dialog" id="noteForm"><div class="dialog-head"><h3 id="noteDialogTitle">یادداشت جدید</h3><button class="x" value="cancel">×</button></div><label>عنوان<input id="noteTitle" required></label><label>نوع<select id="noteKind"><option value="note">یادداشت شخصی</option><option value="lesson_summary">خلاصه درس</option><option value="presentation_summary">خلاصه ارائه</option></select></label><label>درس<select id="noteCourse"><option value="">بدون درس مشخص</option></select></label><label>متن<textarea id="noteContent" rows="10" placeholder="اینجا بنویس..."></textarea></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveNote" value="default">ذخیره</button></div></form></dialog>
 <dialog id="uploadDialog"><form method="dialog" id="uploadForm"><div class="dialog-head"><h3>افزودن فایل</h3><button class="x" value="cancel">×</button></div><div id="selectedFiles" class="selected-files"></div><label>عنوان فایل<input id="materialTitle" placeholder="اختیاری؛ نام فایل به‌صورت پیش‌فرض"></label><label>نوع فایل<select id="materialKind"><option value="other">سایر</option><option value="assignment">تمرین</option><option value="lecture">جزوه و منبع</option><option value="presentation">ارائه</option></select></label><label>درس<select id="materialCourse"><option value="">بدون درس مشخص</option></select></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveUpload" value="default">آپلود فایل‌ها</button></div></form></dialog>
+<dialog id="messageMenu"><button id="closeMessageMenu" class="secondary">بستن</button><div id="menuItems"></div></dialog>
 <dialog id="updateWait" aria-labelledby="updateProgress"><div class="wait-ring"></div><strong id="updateProgress" role="status"></strong><p>لطفاً برنامه را نبند.</p></dialog>
 <dialog id="foodWait" dir="rtl" aria-labelledby="waitTitle" aria-describedby="waitHelp">
   <div class="wait-ring" aria-hidden="true"></div>
@@ -248,5 +282,5 @@
   <span id="waitTime" aria-live="off"></span>
 </dialog>
 <div id="toast" role="status" class="toast"></div>
-<script src="/static/app.js?v=2.5.0"></script>
-<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=2.5.0"></script><script src="/static/updates.js?v=2.5.0"></script><script src="/static/desktop.js?v=2.5.0"></script></body></html>
+<script src="/static/app.js?v=3.0.0"></script>
+<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.0.0"></script><script src="/static/updates.js?v=3.0.0"></script><script src="/static/desktop.js?v=3.0.0"></script><script src="/static/chat.js?v=3"></script></body></html>

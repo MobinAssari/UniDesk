@@ -12,3 +12,9 @@
     hint.textContent='در آیفون از منوی اشتراک‌گذاری Safari گزینهٔ Add to Home Screen و در اندروید از منوی Chrome گزینهٔ Install app یا افزودن به صفحهٔ اصلی را انتخاب کن. اگر این گزینه‌ها را نمی‌بینی، نصب در مرورگر فعلی در دسترس نیست یا برنامه قبلاً نصب شده است.';
   };
 })();
+
+function rememberClassInvite(){
+ const link=location.hash.match(/^#join=([A-Za-z0-9_-]{32})$/);
+ if(link){sessionStorage.setItem('udInvite',link[1]);history.replaceState(null,'','/')}
+}
+rememberClassInvite();

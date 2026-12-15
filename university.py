@@ -199,7 +199,7 @@ def read(url,payload=None):
         raise HTTPException(409,"در پروفایل دوباره به حساب دانشگاه متصل شو.")
     with db() as c:
         row=c.execute("SELECT value FROM settings WHERE key='linked_aut'").fetchone()
-        if row and row["value"]!=creds[0]:
+        if row and not account.matches(row["value"],creds[0]):
             raise HTTPException(409,"حساب دانشگاه تغییر کرده است.")
     from playwright.sync_api import sync_playwright
     with sync_playwright() as driver:
@@ -215,7 +215,7 @@ def read(url,payload=None):
             ctx=browser.new_context(timezone_id="Asia/Tehran")
             page=visit(url,ctx,creds)
             with db() as c:
-                c.execute("INSERT INTO settings(key,value) VALUES('linked_aut',?) ON CONFLICT(key) DO NOTHING",(creds[0],))
+                c.execute("INSERT INTO settings(key,value) VALUES('linked_aut',?) ON CONFLICT(key) DO NOTHING",(account.binding(creds[0]),))
             return extract(page,url,payload)
         finally:
             browser.close()

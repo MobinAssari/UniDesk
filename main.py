@@ -34,6 +34,8 @@ from contextlib import contextmanager
 app = FastAPI(title="UniDesk Web", docs_url=None, redoc_url=None, openapi_url=None)
 auth.install(app)
 app.include_router(management.router)
+import classroom
+app.include_router(classroom.router)
 app.include_router(dishes.router)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 _locks = {}
@@ -227,6 +229,7 @@ def home(request: Request):
     guide = get_setting("ui_guide") or ("closed" if get_setting("profile_name") or get_setting("linked_aut") else "open")
     page = page.replace("UD_THEME", theme).replace("GUIDE_VISIBILITY", "hidden" if guide == "closed" else "")
     member=request.state.member
+    page=page.replace("AUT_VISIBILITY","" if account.enabled else "hidden").replace("HOSTED_INFO","hidden" if account.enabled else "")
     page=page.replace("ROLE_VISIBILITY","" if member["admin_flag"] else "hidden")
     page=page.replace("MAIL_VISIBILITY","" if mailer.enabled and not member["verified"] else "hidden")
     page=page.replace("MAIL_STATUS","ایمیل تأیید شده" if member["verified"] else "ایمیل تأیید نشده")
@@ -1341,6 +1344,8 @@ def university_status():
 
 @app.post("/api/profile/university/save")
 async def save_university(request: Request):
+    if auth.remote or storage.URL or not account.enabled:
+        raise HTTPException(403,"ورود با رمز دانشگاه روی سرور مجاز نیست.")
     # Parse privately so validation errors cannot echo submitted secrets.
     try:
         body = await request.json()
@@ -1355,7 +1360,7 @@ async def save_university(request: Request):
         if not account.enabled:
             raise HTTPException(403,"اتصال دانشگاه غیرفعال است.")
         previous=get_setting("linked_aut")
-        if previous and previous!=name:
+        if previous and not account.matches(previous,name):
             raise HTTPException(409,"این حساب به نام کاربری دیگری متصل است.")
         account.update(name,password,request.state.expires)
         set_setting("account_menu_refs","[]")
@@ -1380,6 +1385,8 @@ def _sync_courses():
     if not data.get("courses") or data.get("platform") != "aut_moodle":
         raise HTTPException(422, "درسی پیدا نشد. ورود به Moodle و نمایش درس‌ها را بررسی کن.")
     result = _save_browser(BrowserImportIn(**data))
+    if not auth.remote and not storage.URL and not data.get("incomplete"):
+        classroom.local_sync(data["courses"])
     set_setting("last_sync_courses", str(int(time.time())))
     if data.get("incomplete"):
         result["message"] += " بعضی درس‌ها یا جزئیات تکالیف کامل دریافت نشدند."

@@ -1,0 +1,62 @@
+.chatlayout{display:grid;grid-template-columns: minmax(210px,26%) minmax(0,1fr);height:clamp(530px,78dvh,980px);background:var(--card);border-radius:22px;border:1px solid var(--line);overflow:hidden}
+.chatlayout :is(button,input,textarea,select),#chatWidget button,#messageMenu button,#chatReports button,.chpick{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:8px 12px;border-radius:12px;cursor:pointer;min-height:39px}
+.chatlayout input:not([type=checkbox]),.chatlayout textarea{width:100%;cursor:text}
+.chatlayout :is(button:hover,button.selected),#chatWidget button,#messageMenu button:hover,.chatlayout button.primary{background:var(--tint);color:var(--signal);border-color:var(--signal)}
+.chatlayout button:disabled{opacity:.6;cursor:wait}
+#chatRooms,#chatExtra,#chatFlow{overflow-y:auto;overscroll-behavior:contain;padding:16px;scrollbar-width:thin}
+#chatRooms{border-inline-end:1px solid var(--line)}
+#chatRooms h2{font-size:18px;margin:0}
+#chatRooms summary,.chatlayout summary{cursor:pointer;padding:12px 0}
+#roomList button,#joinForm input,#joinForm button{display:block;width:100%;text-align:right;margin:9px 0}
+.chatlayout small,.chhint,#roomNotice,#postingAs{color:var(--sub);font-size:12px;display:block}
+#conversation,#messagePane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#chooseRoom{display:grid;place-items:center;color:var(--sub)}
+.chrow,.chbar,#chatWidget,#menuItems,.chwrap{display:flex;gap:7px;align-items:center}
+.chgrow{flex:1;min-width:0}
+#conversation>.chrow,#sendChat,#pinned:not(:empty),#roomNotice:not(:empty){padding:10px 14px}
+#pinned:not(:empty){background:var(--soft);font-size:13px}
+#roomNotice:not(:empty){color:var(--amber)}
+.chbar{padding:6px 12px;overflow-x:auto;flex-shrink:0;scrollbar-width:thin}
+.chbar button{font-size:13px;white-space:nowrap;flex-shrink:0}
+#chatTabs{border-bottom:1px solid var(--line)}
+#chatFlow,#messagePane,#chatExtra{flex:1}
+#chatFlow{background:var(--bg);position:relative;overflow-anchor:none}
+.bubble{margin:8px 0;background:var(--card);border:1px solid var(--line);border-radius:16px 3px 16px 16px;padding:10px 14px;max-width:83%;width:fit-content;min-width:170px;overflow-wrap:anywhere;user-select:text}
+.bubble.mine{margin-inline-start:auto;border-radius:3px 16px 16px 16px;background:var(--tint)}
+.bubble header{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--signal)}
+.bubble p{margin:6px 0;white-space:pre-wrap;line-height:1.9}
+.bubble button{font-size:12px;padding:2px 6px;min-height:30px}
+.bubble blockquote,#replyLine:not(:empty){border-right:3px solid var(--signal);margin:7px 0;padding:4px 8px;font-size:12px;background:var(--soft);overflow-wrap:anywhere}
+.chphoto{display:block;max-height:300px;max-width:100%;border-radius:12px;margin:6px auto}
+.chicon{width:32px;height:32px;border-radius:50%;object-fit:cover}
+#chatWidget,.chcard{padding:12px 16px;border:1px solid var(--line);border-radius:16px;margin:10px 0;background:var(--card);overflow-wrap:anywhere}
+#chatWidget,.chwrap,#menuItems,#sendChat>.chrow:first-of-type{flex-wrap:wrap}
+.chcard h3{margin:0 0 8px;font-size:15px}
+.chcheck{display:inline-flex!important;align-items:center;gap:4px;font-size:13px}
+.chatlayout input[type=checkbox]{width:17px;height:17px;min-height:17px;accent-color:var(--action)}
+.chpick{position:relative;overflow:hidden}.chpick input{position:absolute;width:1px!important;height:1px;opacity:0;pointer-events:none}
+#sendChat textarea{min-height:44px;max-height:100px;resize:vertical}
+#sendChat{display:grid;gap:6px;border-top:1px solid var(--line)}
+#messageMenu{background:var(--card);border:1px solid var(--line);border-radius:18px;width:min(410px,92vw);padding:20px}
+#menuItems{margin-top:12px}
+#chatExtra label{display:block;margin:10px 0}
+#chatExtra .chrow{flex-wrap:wrap;margin-block:8px}
+#chatFlow .day{text-align:center;color:var(--muted);font-size:12px;margin:12px 0}
+.chfloat{position:fixed;bottom:24%;left:30%;font-size:40px;pointer-events:none;animation:chfloat 1.8s both}
+@keyframes chfloat{to{opacity:0;transform:translate(24px,-160px)}}
+@media(max-width:900px){
+.chatlayout{display:block;height:calc(100dvh - 185px);min-height:460px;margin-inline:-7px}
+#chatRooms,#conversation{height:100%}
+#chooseRoom,.chatlayout.open #chatRooms{display:none}
+#chatFlow,#chatExtra{padding:9px}
+.bubble{max-width:94%}
+#conversation>.chrow,#sendChat,.chbar{padding:6px 8px}
+#conversation button,.chpick{padding:6px 9px;font-size:13px}
+#sendChat>.chrow{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.chfloat{animation:none}}
+#classSetup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;padding-block:16px}
+#classSetup p,#classSetup label:has(textarea){grid-column:1/-1}
+#classSetup :is(input,textarea){display:block;width:100%}
+#classSetup textarea{min-height:90px}
+#sendChat>.chrow{flex-wrap:wrap}

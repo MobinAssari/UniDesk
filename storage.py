@@ -86,6 +86,9 @@ def initialize():
         sid TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
         expires BIGINT NOT NULL)""")
         conn.execute("CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires)")
+        for statement in (BASE/'migrations/004_chat.sql').read_text(encoding="utf-8").split(";"):
+            if statement.strip():
+                conn.execute(statement)
         # v2.1: additive control-plane migration. Workspace schemas remain unchanged.
         for statement in (BASE/'migrations/002_control.sql').read_text(encoding="utf-8").split(";"):
             if statement.strip():
@@ -99,6 +102,10 @@ def upgrade_workspace(path,engine):
     if URL:
         sql=sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT","SERIAL PRIMARY KEY")
     with connection() as c:
+        import account
+        old=c.execute("SELECT value FROM settings WHERE key='linked_aut'").fetchone()
+        if old and not old["value"].startswith("id3:"):
+            c.execute("UPDATE settings SET value=? WHERE key='linked_aut'",(account.binding(old["value"]),))
         for query in sql.split(";"):
             if query.strip():
                 c.execute(query)

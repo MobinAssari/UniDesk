@@ -133,7 +133,7 @@ def install(app):
                     session_id.reset(b)
                     identity.reset(a)
         response.headers.update({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
-            "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; connect-src 'self' https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
+            "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; connect-src 'self' https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
         return response
 
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=[urlsplit(origin).hostname] if remote else ["127.0.0.1","localhost","[::1]"])
