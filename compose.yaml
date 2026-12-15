@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: desk
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?set DB_ADMIN_PASSWORD}
+      APP_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U bootstrap -d desk -h 127.0.0.1"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://desk:${DB_PASSWORD:?set DB_PASSWORD}@db:5432/desk
+      PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN}
+      INVITE_CODE: ${INVITE_CODE:?set INVITE_CODE}
+      ENABLE_AUT: ${ENABLE_AUT:-0}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - files:/data
+    shm_size: 512mb
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request,os;urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':os.environ['PUBLIC_ORIGIN'][8:]}))"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    ports: ["80:80","443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      web:
+        condition: service_healthy
+volumes:
+  pg:
+  files:
+  certificates:

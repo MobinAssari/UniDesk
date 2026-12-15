@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ورود به یونی‌دسک</title><link rel="stylesheet" href="/static/auth.css"><meta name="theme-color" content="#101b2c">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/ud192.png">
+<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=2.4.0"></head>
+<body class="entryPage"><main>
+<header><b dir="ltr"><i>U</i> UniDesk</b><button id="themeSwitch" type="button">ظاهر روشن</button></header>
+<h1>میز کار دانشجویی</h1>
+<p>کلاس‌ها، تمرین‌ها و برنامهٔ غذای هفته‌ات را یک‌جا ببین.</p>
+<nav><button id="login" aria-pressed="true">ورود</button><button id="register" aria-pressed="false">حساب جدید</button></nav>
+<small class="loginHint">با حساب یونی‌دسک وارد شو. اتصال حساب دانشگاه از پروفایل انجام می‌شه.</small><form id="entry" method="post" data-mail="MAIL_MODE">
+<label>ایمیل<input type="email" name="email" dir="ltr" autocomplete="username" maxlength="190" placeholder="name@example.com" required></label>
+<label><span id="pwCaption">رمز یونی‌دسک</span><input type="password" id="pw" dir="ltr" autocomplete="current-password" name="password" minlength="12" maxlength="256" placeholder="••••••••••••" required></label>
+<small>حداقل ۱۲ کاراکتر. از رمز دانشگاه استفاده نکن. </small>
+<label id="code" hidden>کد دعوت<input name="invite" dir="ltr" autocomplete="off" data-mode="INVITE_MODE"></label>
+<div id="mailBox" hidden><label>کد یک‌بارمصرف ایمیل<input name="code" dir="ltr" autocomplete="one-time-code" maxlength="64"></label><button type="button" id="sendCode">ارسال کد تأیید</button></div>
+<button id="go" type="submit">ورود به میز کار</button>
+<div id="message" role="alert"></div>
+</form><button type="button" id="reset" hidden>رمزم را فراموش کرده‌ام</button>
+<footer>حساب دانشگاه را پس از ورود، از بخش پروفایل متصل کن.</footer>
+</main><script src="/static/signin.js"></script><script src="/static/ui.js?v=2.4.0"></script></body></html>

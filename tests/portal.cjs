@@ -1,0 +1,56 @@
+// Offline DOM fixtures. No network is used.
+const fs = require('node:fs'), assert = require('node:assert/strict');
+const portal = require('node:vm').runInThisContext(fs.readFileSync('portal/food.js','utf8'));
+global.location = new URL('https://food.aut.ac.ir/Reserves');
+const fields={'#PersonGroup':{value:'3'},'#Restaurant':{options:[{value:'1',textContent:'ترنج'}]}};
+global.document={querySelector:q=>fields[q]};
+let price='۳۵۰٬۰۰۰', booked=false, posts=0, mode='';
+global.fetch=async (url,opts)=>{
+  if(url.endsWith('/Index')){
+    posts++;
+    assert.match(new URLSearchParams(opts.body).get('DataId[]'),/^testReservation1tfco1/);
+    booked=mode!=='reject';
+    if(mode==='lost')throw Error('offline');
+  }
+  return {ok:true,text:async()=>url.includes('Next')?'next':'current'};
+};
+global.DOMParser=class {
+  parseFromString(html){
+    const date={textContent:html==='next'?'۱۴۰۵/۰۱/۰۸':'۱۴۰۵/۰۱/۰۱'};
+    const input={checked:booked,id:'testReservation1---x',disabled:false,hasAttribute:()=>false,getAttribute:()=>null};
+    const label={cloneNode:()=>({textContent:'عدس پلو',querySelectorAll:()=>[]}),querySelector:()=>({textContent:price})};
+    const food={querySelector:q=>q.startsWith('input')?input:label};
+    const day={classList:{contains:()=>true},querySelector:()=>date};
+    const meal={querySelector:()=>({textContent:'ناهار'}),querySelectorAll:()=>[food]};
+    const phone={children:[day,meal],querySelectorAll:()=>[date]};
+    return {documentElement:{outerHTML:html},querySelector:q=>q.includes('PhoneView')?phone:null,querySelectorAll:()=>[input]};
+  }
+};
+(async()=>{
+  const original=global.fetch;
+  const old=fields['#Restaurant'].options;
+  fields['#Restaurant'].options=['1','3','4','5','14','15'].map(value=>({value,textContent:'سلف '+value}));
+  let live=0,max=0,calls=0;
+  global.fetch=async (u,o)=>{
+    live++;calls++;max=Math.max(max,live);
+    await new Promise(resolve=>setTimeout(resolve,5));live--;
+    return original(u,o);
+  };
+  const full=await portal(null);
+  assert.equal(calls,12);assert.equal(max,3);assert.equal(full.items.length,12);
+  assert.equal(posts,0);console.log('Menu: 6 venues, 12 reads, peak 3, no bookings');
+  fields['#Restaurant'].options=old;
+  global.fetch=original;
+  const data=await portal(null);
+  assert.equal(data.items.length,2);
+  assert.equal(data.items[0].service_date,'2026-03-21');
+  assert.equal(data.items[0].price_value,350000);
+  const x={...data.items[0],item_ref:'demo',person_group_id:'3',wallet_id:'1',week_endpoint:'current'};
+  const submit=async()=> (await portal({reservations:[x]})).results[0].success;
+  price='۴۵۰۰۰۰'; assert.equal(await submit(),false);assert.equal(posts,0);
+  price='۳۵۰۰۰۰'; mode='reject';assert.equal(await submit(),false);assert.equal(posts,1);
+  mode='lost';assert.equal(await submit(),true);assert.equal(posts,2);
+  assert.equal(await submit(),true);assert.equal(posts,2);
+  booked=false;mode='';assert.equal(await submit(),true);assert.equal(posts,3);
+  console.log('Passed: two weeks, price change, rejection, lost response, existing and new booking.');
+})().catch(err=>{console.error(err);process.exitCode=1});

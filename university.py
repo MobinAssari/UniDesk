@@ -1,0 +1,237 @@
+"""A fresh browser per operation. The bounded pool propagates request identity."""
+import account
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Lock
+from urllib.parse import urlparse, parse_qs
+from fastapi import HTTPException
+
+CAS = 'https://accounts.aut.ac.ir/cas/login'
+FOOD = 'https://food.aut.ac.ir/Reserves'
+MOODLE = 'https://courses.aut.ac.ir/my/'
+ROOT = Path(__file__).resolve().parent
+from contextvars import copy_context
+from threading import BoundedSemaphore
+from storage import db
+pool=ThreadPoolExecutor(max_workers=3)
+capacity=BoundedSemaphore(9)
+
+def run(job):
+    if not capacity.acquire(False):
+        raise HTTPException(429,"صف دانشگاه پر است. کمی بعد تلاش کن.")
+    try:
+        return pool.submit(copy_context().run,job).result()
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(502,"پاسخ دانشگاه دریافت نشد. پیش از تکرار ثبت، منو را دوباره بگیر.") from None
+    finally:
+        capacity.release()
+
+def trusted_login(url):
+    parsed = urlparse(url)
+    if (parsed.scheme, parsed.netloc, parsed.path.rstrip('/')) != ('https','accounts.aut.ac.ir','/cas/login'):
+        return False
+    for target in parse_qs(parsed.query).get('service', []):
+        dest = urlparse(target)
+        if dest.scheme != 'https' or dest.netloc not in ('courses.aut.ac.ir','food.aut.ac.ir'):
+            return False
+    return True
+
+
+def sign_in(page, credentials):
+    """Submit once on the canonical CAS page only. Additional challenges stay manual."""
+    if not credentials or not trusted_login(page.url):
+        return False
+    try:
+        form = page.locator('form:has(input[type=password]):visible')
+        if form.count()!=1 or not trusted_login(form.evaluate('f => f.action')):
+            return False
+        if form.evaluate('f => f.method.toLowerCase()') != 'post':
+            return False
+        if page.locator('input[name*="captcha" i]:visible, iframe[src*="captcha" i]:visible, input[autocomplete="one-time-code"]:visible, input[name="otp"]:visible').count():
+            return False
+        name = form.locator('input[name=username]:visible, input#username:visible, input[autocomplete=username]:visible')
+        pwd = form.locator('input[type=password]:visible')
+        submit = form.locator('button[type=submit]:visible, input[type=submit]:visible, button:not([type]):visible')
+        if any(el.count()!=1 for el in (name,pwd,submit)):
+            return False
+        if submit.evaluate('b => b.hasAttribute("formaction") || b.hasAttribute("formmethod")'):
+            return False
+        if not trusted_login(page.url):
+            return False
+        name.fill(credentials[0],timeout=3000)
+        if not trusted_login(page.url) or not trusted_login(form.evaluate('f => f.action')):
+            return False
+        pwd.fill(credentials[1],timeout=3000)
+        submit.click(timeout=8000)
+        page.wait_for_load_state('domcontentloaded',timeout=12000)
+        return True
+    except Exception:
+        return False
+
+
+def login_screen(page):
+    return trusted_login(page.url) and page.locator('input[type=password]:visible').count()>0
+
+
+def _on(url, target):
+    parsed = urlparse(url)
+    return parsed.scheme == 'https' and parsed.netloc == urlparse(target).netloc
+
+
+def _ready(page, target):
+    for frame in page.frames:
+        if not _on(frame.url, target):
+            continue
+        if target == FOOD:
+            if frame.locator('#PersonGroup').count() and frame.locator('#Restaurant').count():
+                return frame
+        elif frame.locator('a[href*="/course/view.php?id="], [data-region="courses-view"]').count():
+            return frame
+
+
+def _route(page, target):
+    """Use only the destination's own CAS return link or a known service URL."""
+    if not (_on(page.url, target) or _on(page.url, CAS)):
+        return None
+    if target == FOOD and _on(page.url, FOOD) and page.locator('a.homeLink[href="/Reserves"], #menu a[href="/Reserves"]').count():
+        return FOOD
+    links = page.locator('a[href]').evaluate_all('els => els.map(a => a.href)')
+    for href in links:
+        if trusted_login(href):
+            service = parse_qs(urlparse(href).query).get('service', [''])[0]
+            if _on(service,target):
+                return href
+    paths = ('/reserves','/reserves/index') if target == FOOD else ('/my',)
+    for href in links:
+        if _on(href,target) and urlparse(href).path.lower().rstrip('/') in paths and href != page.url:
+            return href
+    if _on(page.url,target):
+        for href in links:
+            if _on(href,target) and urlparse(href).path.lower().rstrip('/') in (
+                    '/account/caslogin','/account/logincas','/account/ssologin','/login/index.php','/auth/cas/login.php'):
+                return href
+    return None
+
+
+def _goto(page, url):
+    page.goto(url, wait_until='domcontentloaded', timeout=35000)
+
+
+def _problem(page):
+    host = urlparse(page.url).hostname
+    if host == 'accounts.aut.ac.ir':
+        return 'ورود دانشگاه کامل نشد. اطلاعات حساب را بررسی کن. کپچا و ورود دومرحله‌ای در این نسخه پشتیبانی نمی‌شوند.'
+    if host == 'food.aut.ac.ir' and page.locator('#divPersonInfo, #headerCredit').count():
+        return 'ورود موفق بود اما فرم رزرو بارگذاری نشد. این مرحله را در خود سامانهٔ تغذیه بررسی کن.'
+    if host == 'food.aut.ac.ir':
+        return 'سامانه تغذیه باز شد اما فرم رزرو آماده نشد. این مرحله را در خود سامانهٔ تغذیه بررسی کن.'
+    if host == 'courses.aut.ac.ir':
+        return 'سامانه درس‌ها باز شد ولی فهرست درس‌ها پیدا نشد. سامانه را بررسی کن.'
+    return 'انتقال از ورود مرکزی به سامانه دانشگاه کامل نشد. بعداً دوباره تلاش کن.'
+
+
+def visit(url,ctx,saved):
+    if url not in (FOOD,MOODLE):
+        raise HTTPException(400,"سامانه نامعتبر است.")
+    page=ctx.new_page()
+    attempted = False
+    if saved and len(ctx.pages)==1 and page.url=='about:blank':
+        _goto(page,CAS)
+        attempted = sign_in(page,saved)
+        if login_screen(page):
+            raise HTTPException(409,_problem(page))
+
+    _goto(page,url)
+    followed = set()
+    for step in range(5):
+        try:
+            page.wait_for_load_state('domcontentloaded',timeout=8000)
+            page.wait_for_timeout(450)
+            ready = _ready(page,url)
+            if ready:
+                break
+            if login_screen(page):
+                if attempted or not sign_in(page,saved):
+                    raise HTTPException(409,_problem(page))
+                attempted = True
+                continue
+            link = _route(page,url)
+            if link and link not in followed:
+                followed.add(link)
+                _goto(page,link)
+                continue
+            if url not in followed:
+                followed.add(url)
+                _goto(page,url)
+                continue
+            page.wait_for_timeout(1400)
+        except HTTPException:
+            raise
+        except Exception:
+            if step == 4:
+                raise HTTPException(502,_problem(page)) from None
+    ready = _ready(page,url)
+    if not ready:
+        raise HTTPException(409,_problem(page))
+    if url == FOOD:
+        try:
+            ready.wait_for_function("""() => {
+              const group=document.querySelector('#PersonGroup');
+              const ids=Array.from(group.options||[]).filter(o=>o.value && o.value!=='0' && !o.disabled);
+              if((!group.value || group.value==='0') && ids.length===1){
+                group.value=ids[0].value;
+                group.dispatchEvent(new Event('change',{bubbles:true}));
+              }
+              return group.value && group.value!=='0' && Array.from(document.querySelectorAll('#Restaurant option')).some(o=>o.value && o.value!=='0');
+            }""", timeout=12000)
+        except Exception:
+            raise HTTPException(422,'گروه یا رستوران آماده نیست. این مرحله را در خود سامانهٔ تغذیه بررسی کن.') from None
+    else:
+        ready.locator('a[href*="/course/view.php?id="]').first.wait_for(state='attached',timeout=15000)
+    return ready
+
+
+def read(url,payload=None):
+    creds=account.read()
+    if not creds:
+        raise HTTPException(409,"در پروفایل دوباره به حساب دانشگاه متصل شو.")
+    with db() as c:
+        row=c.execute("SELECT value FROM settings WHERE key='linked_aut'").fetchone()
+        if row and row["value"]!=creds[0]:
+            raise HTTPException(409,"حساب دانشگاه تغییر کرده است.")
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as driver:
+        for channel in ("chrome","msedge",None):
+            try:
+                browser=driver.chromium.launch(channel=channel,headless=True)
+                break
+            except Exception:
+                continue
+        else:
+            raise HTTPException(503,"مرورگر Chromium روی سرور نصب نیست.")
+        try:
+            ctx=browser.new_context(timezone_id="Asia/Tehran")
+            page=visit(url,ctx,creds)
+            with db() as c:
+                c.execute("INSERT INTO settings(key,value) VALUES('linked_aut',?) ON CONFLICT(key) DO NOTHING",(creds[0],))
+            return extract(page,url,payload)
+        finally:
+            browser.close()
+
+def extract(page,url,payload):
+    script = 'food.js' if url == FOOD else 'moodle.js'
+    try:
+        result = page.evaluate((ROOT / 'portal' / script).read_text(encoding='utf8'), payload)
+        if url == FOOD and payload is None:
+            credit = page.locator('#headerCredit')
+            if credit.count():
+                digits = ''.join(c for c in credit.first.inner_text() if c.isdecimal())
+                if digits:
+                    result['credit_rial'] = int(digits)
+        return result
+    except Exception as exc:
+        if url == FOOD and payload is None:
+            raise HTTPException(422, 'منویی دریافت نشد. با «باز کردن تغذیه» گروه دانشجویی و فهرست رستوران‌ها را بررسی کن. منوی قبلی حفظ شد.') from exc
+        raise

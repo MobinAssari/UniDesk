@@ -1,0 +1,41 @@
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 75% 15%,var(--ud-182f49,#182f49),transparent 58%),var(--ud-080f1c,#080f1c);display:grid;place-items:center;padding:20px;color:var(--ud-eff5ff,#eff5ff);font:15px/1.9 Tahoma,Arial,sans-serif}
+main{width:min(100%,440px);padding:clamp(20px,5vw,36px);background:var(--ud-101b2c,#101b2c);border:1px solid var(--ud-293d57,#293d57);border-radius:26px;box-shadow:0 30px 90px var(--ud-03071366,#03071366)}
+header,b,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+b{font:700 22px Arial}
+i{border-radius:12px;background:var(--ud-74e4c3,#74e4c3);color:var(--ud-0c2431,#0c2431);padding:8px 11px;font-style:normal}
+span,small,footer{font-size:12px;color:var(--ud-a6bad3,#a6bad3)}
+h1{font-size:23px;margin:26px 0 0}
+p{margin:2px 0 22px;color:var(--ud-b1c6e0,#b1c6e0);font-size:14px}
+nav,input{background:var(--ud-091322,#091322);border:1px solid var(--ud-2b3b52,#2b3b52);border-radius:13px;padding:4px}
+button,input{width:100%;font:inherit;color:inherit}
+button{border:0;background:transparent;cursor:pointer;border-radius:10px;padding:8px;color:var(--ud-abc1dd,#abc1dd)}
+[aria-pressed=true]{background:var(--ud-263e59,#263e59);color:white}
+label{display:block;margin-top:15px;font-size:14px}
+input{display:block;margin-top:4px;padding:10px 13px;font-size:16px}
+:focus-visible{outline:2px solid var(--ud-67e9ca,#67e9ca);outline-offset:2px}
+#go{background:var(--ud-74e4c3,#74e4c3);color:var(--ud-09282a,#09282a);font-weight:bold;margin:22px 0 6px;padding:11px}
+button:disabled{opacity:.6;cursor:wait}
+#message{font-size:13px;color:var(--ud-ffaab4,#ffaab4)}
+footer{text-align:center;margin-top:14px}
+[hidden]{display:none}
+
+:root[data-theme="light"] {
+  --ud-03071366: #ffffff66;
+  --ud-080f1c: #ffffff;
+  --ud-091322: #ffffff;
+  --ud-09282a: #fcfefe;
+  --ud-0c2431: #f6fbfd;
+  --ud-101b2c: #f8f9fc;
+  --ud-182f49: #e3ecf6;
+  --ud-263e59: #d6e1ee;
+  --ud-293d57: #d5dfeb;
+  --ud-2b3b52: #dae1eb;
+  --ud-67e9ca: #20a988;
+  --ud-74e4c3: #20a47d;
+  --ud-a6bad3: #395373;
+  --ud-abc1dd: #2e4c73;
+  --ud-b1c6e0: #2c4a6f;
+  --ud-eff5ff: #0e244a;
+  --ud-ffaab4: #731621;
+}

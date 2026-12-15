@@ -1,0 +1,74 @@
+@font-face{font-family:VazirUD;src:url(Vazir.woff2) format('woff2');font-weight:400 500;font-display:swap}
+@font-face{font-family:VazirUD;src:url(Vazir-Bold.woff2) format('woff2');font-weight:600 900;font-display:swap}
+:root{color-scheme:dark;--signal:#80e7ca;--tint:#153838;--action:#6955d7;--surface:#111e32;--sub:#afc2db}
+:root[data-theme=light]{color-scheme:light;--bg:#f4f7fb;--card:#fff;--line:#d6e0ed;--ink:#132843;--muted:#52647a;--green:#00694f;--red:#aa283e;--accent:#5742bd;--soft:#efedff;--signal:#006751;--tint:#e1f6ef;--surface:#fff;--sub:#465c78;--shadow:0 6px 22px #17315109}
+body,body.entryPage,body button,body input,body select,body textarea,#mobileNav button{font-family:VazirUD,Tahoma,sans-serif}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+body .primary,body .primary:hover,.entryPage #go,.entryPage header i,.brand-mark{background:var(--action);color:white;box-shadow:none}
+body .primary:hover,.entryPage #go:hover{background:#523db7}
+body .primary,body .secondary{font-size:13px;min-height:44px}
+.entryPage main{border-radius:24px;box-shadow:0 24px 80px #06112420}
+.entryPage .loginHint{display:block;line-height:1.9;margin-top:14px;color:var(--sub)}
+.entryPage #themeSwitch,#dismissGuide,.connectionRow button{background:transparent;color:var(--sub);cursor:pointer;width:auto;font-size:13px;padding:6px 10px;border:1px solid var(--line,#52647a);border-radius:12px}
+.entryPage nav button[aria-pressed=true]{color:var(--signal);background:var(--tint)}
+.entryPage #message{overflow-wrap:anywhere}
+.sidebar{background:var(--surface);box-shadow:none}
+.sidebar svg,#mobileNav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.sidebar .nav.active,#mobileNav button.active{background:var(--tint);color:var(--signal);box-shadow:none;border-color:transparent}
+.sidebar .nav{font-size:14px}
+#page-home .dashboard-heading{background:radial-gradient(ellipse at 2% 12%,#7964de23,transparent 58%),linear-gradient(115deg,var(--surface),var(--tint));border:1px solid var(--line);gap:14px;flex-wrap:wrap}
+.dashboard-actions,.topbar,.top-actions,.guideHead,.guideButtons,.connectionRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.topbar bdi,#dashboardGreeting{overflow-wrap:anywhere}
+#welcomeGuide{border-radius:18px;border:1px solid var(--line);padding:18px 22px;background:var(--card);margin:14px 0}
+.guideHead{justify-content:space-between;color:var(--signal)}
+#steps{display:block;width:100%;height:6px;margin:12px 0;accent-color:var(--signal)}
+#welcomeGuide h3{margin:0;font-size:18px}
+#welcomeGuide p{margin:4px 0 16px;color:var(--sub)}
+#stepAction{margin-left:auto}
+.connectionRow{margin:14px 0}
+.connectionRow button:hover,#dismissGuide:hover{border-color:var(--signal);color:var(--signal)}
+.connectionRow #connectionInfo{color:var(--signal);background:var(--tint);border-color:transparent}
+#dayFocus button{background:var(--card);box-shadow:var(--shadow);border-color:var(--line)}
+#dayFocus button small{font-weight:bold;font-size:14px}
+#dayFocus button:nth-child(3) small{color:var(--signal)}
+#dayFocus button:hover{border-color:var(--signal)}
+#dayFocus.pending button>*{background:var(--line);border-radius:6px;color:transparent!important;min-height:18px;animation:skeleton 1s ease-in-out infinite alternate}
+@keyframes skeleton{to{opacity:.35}}
+.empty,.ud-blank{border:1px dashed var(--line);border-radius:14px;padding:22px 14px;color:var(--muted);line-height:2}
+#replayGuide{margin-bottom:16px}
+#page-food .ud-dish{background:var(--card);min-height:56px}
+#page-food .ud-dish[aria-pressed=true]{background:var(--tint);border-color:var(--signal)}
+#page-food .ud-error:not(:empty){border-inline-start:3px solid currentColor;padding-inline-start:10px}
+#page-food .wm-slot{min-height:52px;white-space:normal;overflow-wrap:anywhere}
+dialog[open]{max-width:94vw;max-height:90svh;overflow:auto}
+dialog::backdrop,#page-food dialog::backdrop{background:#050e20aa;backdrop-filter:blur(4px)}
+@media(max-width:760px){
+ .topbar{height:auto;gap:8px;padding-block:12px}
+ .topbar>div:first-child{max-width:100%}
+ .topbar .top-actions{flex-wrap:wrap;max-width:100%}
+ .topbar .top-actions button,.guideButtons button,.connectionRow button,#dismissGuide{min-height:44px}
+ #mobileNav button{font-size:12px;gap:2px;align-content:center}
+ #mobileNav{background:var(--surface)}
+ .moreOpen .sidebar .nav[data-page]{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;padding:8px;font-size:13px;white-space:normal}
+ .moreOpen .sidebar .nav:is([data-page=home],[data-page=tasks],[data-page=food],[data-page=schedule]){display:none}
+ #welcomeGuide{padding:14px}
+ .guideButtons button,.dashboard-actions button{flex:1;padding-inline:8px;white-space:nowrap}
+ .guideButtons #stepAction{flex-basis:100%}
+ .connectionRow button{flex:1;min-width:120px;font-size:12px}
+ .connectionRow #connectionInfo{flex-basis:100%}
+ #dayFocus button{padding:14px}
+ #dayFocus b{white-space:normal;overflow-wrap:anywhere}
+ #page-food .wm-slot{padding:6px;font-size:12px}
+ .panel,.page,.dashboard-heading>div{min-width:0;max-width:100%}
+}
+@media(max-width:420px){#dayFocus{grid-template-columns:1fr}#dayFocus button:last-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){#dayFocus.pending button>*{animation:none}}
+#updates .updateActions{display:flex;flex-wrap:wrap;gap:10px;margin-block:16px}
+#updates .primary{display:inline-flex;justify-content:center;align-items:center;text-align:center;text-decoration:none;color:white}
+#updates bdi{direction:ltr}
+#updates #updateStatus:not(:empty){padding:10px 12px;border-radius:12px;background:var(--tint);color:var(--signal);overflow-wrap:anywhere}
+#updates details{border-top:1px solid var(--line);padding-top:12px}
+#updates summary{cursor:pointer}
+#updates details a{color:var(--signal)}
+@media(max-width:600px){#updates .updateActions>*{width:100%}}

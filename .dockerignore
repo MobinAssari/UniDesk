@@ -1,0 +1,8 @@
+.env
+web-data/
+.venv/
+__pycache__/
+*.log
+*.db
+*.sqlite*
+.git
