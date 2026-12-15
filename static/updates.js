@@ -9,6 +9,8 @@
   }
   check.onclick=async()=>{
     if(check.disabled)return;
+    const install=document.getElementById('installDesktopUpdate');
+    if(install)install.hidden=true;
     check.disabled=true;
     status.textContent='در حال بررسی گیت‌هاب…';
     const controller=new AbortController();
@@ -21,6 +23,10 @@
       const latest=(await response.text()).trim();
       const a=parts(latest),b=parts(current);
       const diff=a.map((n,i)=>n-b[i]).find(n=>n!==0)||0;
+      if(diff>0&&install&&install.onclick){
+        install.dataset.version=latest;
+        install.hidden=false;
+      }
       status.textContent=diff>0?'نسخهٔ جدید '+latest+' آمادهٔ دانلود است.':diff<0?'نسخهٔ در حال اجرا از نسخهٔ گیت‌هاب جدیدتر است.':'آخرین نسخه را داری.';
     }catch{
       status.textContent='بررسی نسخه ممکن نشد. اتصال به گیت‌هاب را بررسی کن یا از لینک دانلود مستقیم استفاده کن.';

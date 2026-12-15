@@ -72,3 +72,4 @@ dialog::backdrop,#page-food dialog::backdrop{background:#050e20aa;backdrop-filte
 #updates summary{cursor:pointer}
 #updates details a{color:var(--signal)}
 @media(max-width:600px){#updates .updateActions>*{width:100%}}
+#updateWait{border:1px solid var(--line);border-radius:20px;text-align:center;padding:32px;background:var(--card);color:var(--ink)}

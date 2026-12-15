@@ -4,11 +4,11 @@
   <meta name="ud-page" content="PAGE_TOKEN">
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>UniDesk | مدیریت ترم</title>
-  <link rel="stylesheet" href="/static/style.css?v=2.4.0">
+  <link rel="stylesheet" href="/static/style.css?v=2.5.0">
 <meta name="theme-color" content="#101b2c">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/ud192.png">
-<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=2.4.0"></head>
+<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=2.5.0"></head>
 <body>
 <div class="app-shell">
   <aside class="sidebar">
@@ -205,6 +205,7 @@
           <p>نسخهٔ در حال اجرا <bdi id="currentVersion" dir="ltr">UD_APP_VERSION</bdi></p>
           <div class="updateActions">
             <button type="button" class="secondary" id="checkUpdate">بررسی نسخهٔ جدید</button>
+            <button type="button" class="primary" id="installDesktopUpdate" hidden>نصب و اجرای دوباره</button>
             <a class="primary" id="downloadUpdate" href="https://github.com/MobinAssari/UniDesk/archive/refs/heads/main.zip" rel="noopener noreferrer" target="_blank">دانلود آخرین نسخه از گیت‌هاب</a>
           </div>
           <p role="status" id="updateStatus" aria-live="polite"></p>
@@ -239,6 +240,7 @@
 <dialog id="courseDialog"><form method="dialog" id="courseForm"><div class="dialog-head"><h3>افزودن درس</h3><button class="x" value="cancel">×</button></div><label>نام درس<input id="courseName" required></label><label>کد یا نام کوتاه<input id="courseCode"></label><label>رنگ درس<input id="courseColor" type="color" value="#64748b"></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveCourse" value="default">ذخیره درس</button></div></form></dialog>
 <dialog id="noteDialog"><form method="dialog" id="noteForm"><div class="dialog-head"><h3 id="noteDialogTitle">یادداشت جدید</h3><button class="x" value="cancel">×</button></div><label>عنوان<input id="noteTitle" required></label><label>نوع<select id="noteKind"><option value="note">یادداشت شخصی</option><option value="lesson_summary">خلاصه درس</option><option value="presentation_summary">خلاصه ارائه</option></select></label><label>درس<select id="noteCourse"><option value="">بدون درس مشخص</option></select></label><label>متن<textarea id="noteContent" rows="10" placeholder="اینجا بنویس..."></textarea></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveNote" value="default">ذخیره</button></div></form></dialog>
 <dialog id="uploadDialog"><form method="dialog" id="uploadForm"><div class="dialog-head"><h3>افزودن فایل</h3><button class="x" value="cancel">×</button></div><div id="selectedFiles" class="selected-files"></div><label>عنوان فایل<input id="materialTitle" placeholder="اختیاری؛ نام فایل به‌صورت پیش‌فرض"></label><label>نوع فایل<select id="materialKind"><option value="other">سایر</option><option value="assignment">تمرین</option><option value="lecture">جزوه و منبع</option><option value="presentation">ارائه</option></select></label><label>درس<select id="materialCourse"><option value="">بدون درس مشخص</option></select></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveUpload" value="default">آپلود فایل‌ها</button></div></form></dialog>
+<dialog id="updateWait" aria-labelledby="updateProgress"><div class="wait-ring"></div><strong id="updateProgress" role="status"></strong><p>لطفاً برنامه را نبند.</p></dialog>
 <dialog id="foodWait" dir="rtl" aria-labelledby="waitTitle" aria-describedby="waitHelp">
   <div class="wait-ring" aria-hidden="true"></div>
   <strong id="waitTitle" role="status"></strong>
@@ -246,5 +248,5 @@
   <span id="waitTime" aria-live="off"></span>
 </dialog>
 <div id="toast" role="status" class="toast"></div>
-<script src="/static/app.js?v=2.4.0"></script>
-<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=2.4.0"></script><script src="/static/updates.js?v=2.4.0"></script></body></html>
+<script src="/static/app.js?v=2.5.0"></script>
+<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=2.5.0"></script><script src="/static/updates.js?v=2.5.0"></script><script src="/static/desktop.js?v=2.5.0"></script></body></html>
