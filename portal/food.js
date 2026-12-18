@@ -214,10 +214,11 @@
   if(request) return submitFoodReservationsOnPortal(request);
   // Only menu reads share this small pool. Reservation writes stay sequential.
   const queue=vendors.slice();
+  result.accessible_venues=vendors.filter(v=>availableOptions.some(x=>x.id===v.id)).map(v=>v.key);
   async function loadVendor(vendor){
     const option=availableOptions.find(x=>x.id===vendor.id);
     if(!option){
-      result.venue_errors.push({restaurant_key:vendor.key,error:`این رستوران در فهرست قابل‌دسترسی حساب فعلی نیست (${vendor.name}).`});
+      result.venue_errors.push({restaurant_key:vendor.key,unavailable:true,error:`این رستوران در فهرست قابل‌دسترسی حساب فعلی نیست (${vendor.name}).`});
       return;
     }
     let venueOk=false;

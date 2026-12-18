@@ -14,12 +14,15 @@ const context={document:doc,$:id=>nodes[id],esc:s=>String(s).replaceAll('<','&lt
  setInterval(){},setTimeout(){},sessionStorage:{getItem(){}},location:{hash:''},crypto:require('node:crypto'),
  api:async(url,params)=>{if(url.endsWith('/rooms'))return {rooms:[room]};if(params)sent.push(JSON.parse(params.body));return feed},
  showPage:name=>events['ud-page']({detail:name})};
+let onUpdate,live=false;
+context.UDRealtime={request:(fetcher,url,opts)=>fetcher(url,opts),create:(kind,update)=>{onUpdate=update;return {start(){},stop(){live=false},get live(){return live}}}};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
  vm.runInNewContext(source,context);await tick();
  nodes['page-chat'].click({target:{closest:()=>({dataset:{cmd:'open',val:'a'}})}});await tick();
  assert.match(nodes.chatFlow.innerHTML,/&lt;img/);
  assert.equal(nodes.asAnon.checked,true);
+ live=true;feed.messages.push({name:'Other',text:'instant',seq:2,react:{},time:1730000001});feed.seq=feed.last=2;onUpdate();await tick();assert.match(nodes.chatFlow.innerHTML,/instant/);
  nodes.messageText.value='sample';
  await nodes.sendChat.onsubmit({preventDefault(){}});
  const msg=sent.find(x=>x.op==='send');assert.equal(msg.anon,true);assert.equal(msg.text,'sample');

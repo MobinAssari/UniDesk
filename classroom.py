@@ -272,7 +272,6 @@ VOTES={'mood':MOODS,'tired':['yes'],'lost':['yes'],'float':REACTIONS,
        'teacher':['نیومده','شروع شده','تموم شده'],'attendance':['نامشخص','انجام شده','انجام نشده'],
        'understand':['۰٪','۲۵٪','۵۰٪','۷۵٪','۱۰۰٪']}
 
-@router.post('/{rid}/act')
 def act(rid:str,a:Action):
     op=a.op
     mod=op in ('hide','ban','pause','approve','pin','toggle','close','reject','rotate','unpause','delegate')
@@ -392,6 +391,15 @@ def act(rid:str,a:Action):
                 if op=='float':d['last']=[token(),text,now()]
         else:raise HTTPException(422,'عملیات نامعتبر است.')
         return {'ok':True}
+
+@router.post('/{rid}/act')
+def act_endpoint(rid: str, a: Action):
+    result = act(rid, a)
+    # Private reads/preferences must not leak activity or trigger refresh loops.
+    if a.op not in ('read', 'mute', 'block', 'unblock', 'report', 'close'):
+        from realtime import publish
+        publish('class', rid)
+    return result
 
 @router.get('/moderation')
 def moderation():

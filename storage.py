@@ -86,6 +86,8 @@ def initialize():
         sid TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
         expires BIGINT NOT NULL)""")
         conn.execute("CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS aut_claims(
+            fingerprint TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL REFERENCES users(uid) ON DELETE CASCADE)""")
         for statement in (BASE/'migrations/004_chat.sql').read_text(encoding="utf-8").split(";"):
             if statement.strip():
                 conn.execute(statement)
@@ -93,6 +95,12 @@ def initialize():
         for statement in (BASE/'migrations/002_control.sql').read_text(encoding="utf-8").split(";"):
             if statement.strip():
                 conn.execute(statement)
+
+    import notifications, food_exchange, mobile_push
+    notifications.initialize()
+    mobile_push.initialize()
+    with control() as c:
+        food_exchange.initialize(c)
 
 from functools import lru_cache
 

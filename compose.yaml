@@ -26,14 +26,27 @@ services:
       PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN}
       INVITE_CODE: ${INVITE_CODE:?set INVITE_CODE}
       ENABLE_AUT: ${ENABLE_AUT:-0}
+      ENABLE_DIRECT_TRANSFER: ${ENABLE_DIRECT_TRANSFER:-0}
+      TRANSFER_CONTACT_KEY: ${TRANSFER_CONTACT_KEY:-}
+      ENABLE_FOOD_EXCHANGE: ${ENABLE_FOOD_EXCHANGE:-0}
+      AUT_BIND_KEY: ${AUT_BIND_KEY:-}
+      SIGNUP_MODE: ${SIGNUP_MODE:-invite}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     volumes:
       - files:/data
     shm_size: 512mb
+    stop_grace_period: 90s
+    ulimits:
+      core: 0
     healthcheck:
       test: ["CMD","python","-c","import urllib.request,os;urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':os.environ['PUBLIC_ORIGIN'][8:]}))"]
       interval: 20s

@@ -36,7 +36,17 @@ auth.install(app)
 app.include_router(management.router)
 import classroom
 app.include_router(classroom.router)
+import realtime
+realtime.install(app)
 app.include_router(dishes.router)
+import food_plus, online, notifications, food_exchange, mobile_push
+food_plus.install(app, __import__("sys").modules[__name__], hold_provider=food_exchange.reserved_request_slots)
+online.install(app)
+food_exchange.install(app, __import__("sys").modules[__name__])
+notifications.install(app, __import__("sys").modules[__name__])
+app.include_router(mobile_push.router)
+import direct_transfer
+direct_transfer.install(app, __import__("sys").modules[__name__])
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 _locks = {}
 _guard = threading.Lock()
@@ -176,6 +186,7 @@ class FoodMenuImportIn(BaseModel):
     items: list[dict[str, Any]] = Field(default_factory=list)
     venues_checked: list[str] = Field(default_factory=list)
     venue_errors: list[dict[str, Any]] = Field(default_factory=list)
+    accessible_venues: list[str] = Field(default_factory=list)
     # Per-restaurant, per-week successful reads. Failed weeks must never erase older cached menus.
     week_ranges: list[dict[str, Any]] = Field(default_factory=list)
     range_start: str = ""
@@ -201,6 +212,14 @@ class FoodRegistrationResultsIn(BaseModel):
 @app.on_event("startup")
 def startup() -> None:
     storage.initialize()
+    online.start()
+    notifications.start()
+
+
+@app.on_event("shutdown")
+def shutdown() -> None:
+    notifications.stop()
+    online.stop()
 
 
 class ExperienceIn(BaseModel):
@@ -232,6 +251,7 @@ def home(request: Request):
     page = page.replace("UD_THEME", theme).replace("GUIDE_VISIBILITY", "hidden" if guide == "closed" else "")
     member=request.state.member
     page=page.replace("AUT_VISIBILITY","" if account.enabled else "hidden").replace("HOSTED_INFO","hidden" if account.enabled else "")
+    page=page.replace("SERVER_CONSENT", "" if auth.remote else "hidden").replace("AUT_DURATION", "حداکثر تا پایان نشست (۱۲ ساعت) در حافظهٔ سرور" if auth.remote else "حداکثر یک ساعت در حافظهٔ همین دستگاه")
     page=page.replace("ROLE_VISIBILITY","" if member["admin_flag"] else "hidden")
     page=page.replace("MAIL_VISIBILITY","" if mailer.enabled and not member["verified"] else "hidden")
     page=page.replace("MAIL_STATUS","ایمیل تأیید شده" if member["verified"] else "ایمیل تأیید نشده")
@@ -375,9 +395,10 @@ def check_reminders():
         offsets = {7, 3, 1, 0}
     created = 0
     with db() as c:
-        created+=dishes.alert(c,now,prefs)
+        enabled=notifications.prefs().kinds
+        if "meal" in enabled:created+=dishes.alert(c,now,prefs)
         rows = c.execute("SELECT id,title,due_at FROM tasks WHERE status!='done' AND due_at IS NOT NULL").fetchall()
-        for task in rows:
+        for task in rows if "deadline" in enabled else []:
             try:
                 due = datetime.fromisoformat(str(task["due_at"]).replace("Z", "+00:00"))
                 if due.tzinfo:
@@ -420,10 +441,17 @@ def list_reminders():
             WHERE t.status!='done' AND t.due_at=r.due_at
             UNION ALL SELECT -id,title,body,created_at,read_at,'food' FROM meal_alerts
             ORDER BY created_at DESC LIMIT 100""").fetchall()
-    return [dict(x) for x in rows]
+        extra=c.execute("SELECT id,kind,title,body,created_at,read_at FROM notification_events ORDER BY created_at DESC LIMIT 100").fetchall()
+    return sorted([dict(x) for x in rows]+[dict(x,task_status="event") for x in extra],key=lambda r: notifications.timestamp(r["created_at"]),reverse=True)[:100]
 
 @app.post("/api/reminders/{reminder_id}/read")
-def read_reminder(reminder_id:int):
+def read_reminder(reminder_id:str):
+    if re.fullmatch(r'n-[a-f0-9]{32}',reminder_id):
+        with db() as c:
+            if not c.execute('UPDATE notification_events SET read_at=COALESCE(read_at,?) WHERE id=?',(now_iso(),reminder_id)).rowcount:raise HTTPException(404,'اعلان پیدا نشد')
+        return {'ok':True}
+    try:reminder_id=int(reminder_id)
+    except ValueError:raise HTTPException(422,'شناسه نامعتبر')
     table="meal_alerts" if reminder_id<0 else "task_reminders"
     with db() as c:
         if not c.execute(f"UPDATE {table} SET read_at=COALESCE(read_at,?) WHERE id=?",(now_iso(),abs(reminder_id))).rowcount:
@@ -433,7 +461,7 @@ def read_reminder(reminder_id:int):
 @app.post("/api/reminders/read-all")
 def read_all_reminders():
     with db() as c:
-        for table in ("meal_alerts","task_reminders"):
+        for table in ("meal_alerts","task_reminders","notification_events"):
             c.execute(f"UPDATE {table} SET read_at=? WHERE read_at IS NULL",(now_iso(),))
     return {"ok":True}
 
@@ -451,6 +479,8 @@ def dispatch_desktop_reminders():
             for row in rows:
                 if c.execute(f"UPDATE {table} SET desktop_sent_at=? WHERE id=? AND desktop_sent_at IS NULL",(now_iso(),row["id"])).rowcount:
                     out.append(dict(row,id=-row["id"] if table=="meal_alerts" else row["id"]))
+        for row in c.execute("SELECT id,title,body,created_at FROM notification_events WHERE read_at IS NULL AND desktop_sent_at IS NULL ORDER BY created_at DESC LIMIT 20").fetchall():
+            if notifications.timestamp(row['created_at'])>=time.time()-86400 and c.execute('UPDATE notification_events SET desktop_sent_at=? WHERE id=? AND desktop_sent_at IS NULL',(now_iso(),row['id'])).rowcount:out.append(dict(row))
     return {"items":out}
 
 @app.get("/api/courses")
@@ -1074,6 +1104,7 @@ def _save_menu(payload: FoodMenuImportIn):
         "venues_synced": len(checked),
         "weeks_saved": len(saved_weeks),
         "venues_with_errors": len(payload.venue_errors),
+        "fresh_ranges": successful_ranges,
         "message": f"منوی غذا ذخیره شد: {added} گزینه از {len(checked)} رستوران در {len(saved_weeks) or 1} هفته؛ {official_count} رزرو ثبت‌شده در سامانه شناسایی شد.",
     }
 
@@ -1346,18 +1377,21 @@ def university_status():
 
 @app.post("/api/profile/university/save")
 async def save_university(request: Request):
-    if auth.remote or storage.URL or not account.enabled:
-        raise HTTPException(403,"ورود با رمز دانشگاه روی سرور مجاز نیست.")
+    if not account.enabled:
+        raise HTTPException(403,"اتصال دانشگاه در این محیط فعال نیست.")
     # Parse privately so validation errors cannot echo submitted secrets.
     try:
         body = await request.json()
         name = body["username"].strip()
         password = body["password"]
         valid = isinstance(password,str) and 0 < len(password) <= 512 and 0 < len(name) <= 128
+
     except Exception:
         valid = False
     if not valid:
         raise HTTPException(400,"نام کاربری و رمز عبور دانشگاه را وارد کن.")
+    if auth.remote and body.get("consent") is not True:
+        raise HTTPException(403,"برای اتصال سروری، رضایت صریح لازم است.")
     with _food_change():
         if not account.enabled:
             raise HTTPException(403,"اتصال دانشگاه غیرفعال است.")
@@ -1366,7 +1400,7 @@ async def save_university(request: Request):
             raise HTTPException(409,"این حساب به نام کاربری دیگری متصل است.")
         account.update(name,password,request.state.expires)
         set_setting("account_menu_refs","[]")
-        return {"username":name}
+        return account.status()
 
 
 @app.post("/api/profile/university/forget")
@@ -1379,6 +1413,8 @@ def forget_university():
 
 @app.post("/api/connectors/aut/sync")
 def sync_aut_moodle(guided:bool=False):
+    if guided and (auth.remote or storage.URL):
+        raise HTTPException(403,"ورود در پنجره فقط در اجرای شخصی ممکن است.")
     with observe("courses") as metric, _food_change():
         return _sync_courses(guided)
 
@@ -1392,6 +1428,7 @@ def _sync_courses(guided=False):
     if not data.get("enrollment_complete"):
         result["message"] += " فهرست از صفحهٔ مودل خوانده شد و ممکن است کامل نباشد."
     set_setting("last_sync_courses", str(int(time.time())))
+    notifications.safe(notifications.moodle,result)
     if data.get("incomplete"):
         result["message"] += " بعضی درس‌ها یا جزئیات تکالیف کامل دریافت نشدند."
     return result
@@ -1423,6 +1460,9 @@ def _refresh_menu():
                 if (x["restaurant_key"],x["service_date"],x["reservation_id"]) in loaded]
         set_setting("account_menu_refs",json.dumps(refs))
         set_setting("last_sync_food", str(int(time.time())))
+        result["accessible_venues"] = menu.accessible_venues
+        result["fresh_errors"] = menu.venue_errors
+        notifications.safe(notifications.menu,result)
         return result
 
 
@@ -1431,6 +1471,7 @@ class ConfirmFood(BaseModel):
     week: str
     group: str
     wallet: str
+    expected_auto_prices: dict[str, int] | None = None
 
 
 @app.post("/api/food/confirm")
@@ -1443,6 +1484,7 @@ def confirm_food(payload: ConfirmFood):
             for x in rows
         ):
             raise HTTPException(409, "انتخاب یا شرایط رزرو تغییر کرده است. دوباره مرور کن.")
+        food_plus.check_auto_confirmation(payload, rows)
         result = university.run(lambda: university.read(university.FOOD, {"reservations": rows}))
         results = result.get("results", [])
         if sorted(x.get("item_ref","") for x in results) != sorted(payload.refs):

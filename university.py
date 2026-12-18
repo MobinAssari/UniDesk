@@ -312,7 +312,7 @@ def visit(url,ctx,saved):
 
 
 def read(url,payload=None,*,guided=False):
-    guided = guided and url == MOODLE and account.enabled
+    guided = guided and url == MOODLE and account.enabled and not account.hosted
     creds=account.read()
     if not creds:
         raise HTTPException(409,"در پروفایل دوباره به حساب دانشگاه متصل شو.")
@@ -335,8 +335,11 @@ def read(url,payload=None,*,guided=False):
             page=_guided_moodle(ctx) if guided else visit(url,ctx,creds)
             if url == MOODLE:
                 page, payload = page
+            account.ensure_claim(creds[0],verified=True)
             with db() as c:
                 c.execute("INSERT INTO settings(key,value) VALUES('linked_aut',?) ON CONFLICT(key) DO NOTHING",(account.binding(creds[0]),))
+            if payload is not None and url == FOOD and not account.read():
+                raise HTTPException(409,"اتصال دانشگاه قطع شده است؛ عملیات ارسال نشد.")
             return extract(page,url,payload)
         finally:
             browser.close()

@@ -12,7 +12,13 @@ from fastapi import BackgroundTasks
 origin=os.getenv("PUBLIC_ORIGIN","").rstrip("/")
 invite=os.getenv("INVITE_CODE","")
 remote=bool(origin)
-if remote and (not origin.startswith("https://") or not URL or len(invite)<16 or urlsplit(origin).path):
+signup_mode=os.getenv("SIGNUP_MODE","invite")
+if remote and signup_mode not in ("invite","public"):
+    raise RuntimeError("SIGNUP_MODE must be invite or public")
+if remote and signup_mode=="public":
+    if not mailer.enabled: raise RuntimeError("Public registration requires working SMTP configuration")
+    invite=""
+if remote and (not origin.startswith("https://") or not URL or (signup_mode=="invite" and len(invite)<16) or urlsplit(origin).path):
     raise RuntimeError("Set PUBLIC_ORIGIN=https://host, DATABASE_URL and INVITE_CODE (16+ characters)")
 cookie="__Host-ud2" if remote else "ud2"
 ttl=12*3600
@@ -132,8 +138,13 @@ def install(app):
                 finally:
                     session_id.reset(b)
                     identity.reset(a)
+        # Explicit WebSocket source for browsers where connect-src 'self'
+        # does not cover the equivalent ws/wss scheme.
+        host = req.headers["host"]
+        socket_origin = ("wss://" + urlsplit(origin).netloc if remote else
+                         "ws://" + host if re.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?", host) else "")
         response.headers.update({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
-            "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; connect-src 'self' https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
+            "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; connect-src 'self' " + socket_origin + " https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
         return response
 
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=[urlsplit(origin).hostname] if remote else ["127.0.0.1","localhost","[::1]"])

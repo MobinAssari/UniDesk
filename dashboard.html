@@ -2,16 +2,16 @@
 <html data-theme="UD_THEME" lang="fa" dir="rtl">
 <head>
   <meta name="ud-page" content="PAGE_TOKEN">
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>UniDesk | مدیریت ترم</title>
   <link rel="stylesheet" href="/static/style.css?v=3.0.0">
 <meta name="theme-color" content="#101b2c">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/ud192.png">
-<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.0.0"><link rel="stylesheet" href="/static/chat.css?v=3"></head>
+<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.0.0"><link rel="stylesheet" href="/static/chat.css?v=3"><link rel="stylesheet" href="/static/food-plus.css?v=3.5.0"><link rel="stylesheet" href="/static/mobile.css?v=3.6.0"></head>
 <body>
 <div class="app-shell">
-  <aside class="sidebar">
+  <aside class="sidebar" id="mobileMoreMenu">
     <div class="brand"><div class="brand-mark">U</div><div><b>UniDesk</b><small>مدیریت ترم تحصیلی</small></div></div>
     <div class="nav-label">فضای کار</div>
     <button class="nav active" data-page="home"><span>⌂</span> داشبورد</button>
@@ -28,6 +28,7 @@
   </aside>
   <main class="main">
     <header class="topbar"><div><div class="eyebrow"><bdi>EMAIL_TEXT</bdi></div><h1 id="pageTitle">داشبورد</h1></div><div class="top-actions"><button class="secondary" id="themeSwitch">ظاهر روشن</button><button class="secondary" id="logout">خروج</button><span class="today" id="todayLabel"></span><button class="primary" id="quickAdd" style="display:none">＋ افزودن تمرین</button></div></header>
+    <div id="networkStatus" role="status" hidden></div>
     <div id="appBootStatus" class="app-boot-status" role="status" aria-live="polite" hidden>
       <div class="app-boot-status-copy"><b id="appBootTitle">وضعیت اتصال</b><span id="appBootMessage"></span></div>
       <button type="button" id="appBootRetry" class="secondary">تلاش دوباره</button>
@@ -167,28 +168,29 @@
     </section>
 
     <section id="page-notifications" class="page"><div class="toolbar"><div><h2>اعلان‌ها و یادآورها</h2><p>برای هر ددلاین، در زمان‌های انتخابی اعلان دریافت کن.</p></div><button class="secondary" id="readAllReminders">خواندن همه اعلان‌ها</button></div><div class="panel dishBook"><label><input type="checkbox" id="urgentTask"> یادآوری در دو ساعت پایانی مهلت تحویل</label>
-      <div class="ud-line"><button class="secondary" data-save-options>ذخیره</button><button class="text-btn" data-go="food">تنظیم یادآور رزرو در بخش غذا</button></div></div><div class="panel reminder-settings-panel"><div><h3>زمان‌بندی یادآورها</h3><p>این گزینه‌ها برای همه تمرین‌هایی که موعد دارند اعمال می‌شود.</p></div><div class="reminder-options"><label><input type="checkbox" value="7" checked> ۷ روز قبل</label><label><input type="checkbox" value="3" checked> ۳ روز قبل</label><label><input type="checkbox" value="1" checked> ۱ روز قبل</label><label><input type="checkbox" value="0" checked> همان روز</label></div><div class="reminder-actions"><button class="primary" id="saveReminderSettings">ذخیره زمان‌بندی</button><button class="secondary" id="enableNotifications">فعال‌سازی اعلان دسکتاپ</button><span id="notificationPermissionStatus" class="status"></span></div><p class="help">اعلان داخل برنامه ذخیره می‌شود. پنجره اعلان دسکتاپ وقتی نمایش داده می‌شود که UniDesk در Chrome باز باشد و مجوز اعلان را داده باشی.</p></div><div class="panel notification-list-panel"><div class="panel-head"><div><h3>تاریخچه اعلان‌ها</h3><p>یادآورهای غذا و تمرین‌ها</p></div><button class="text-btn" id="checkRemindersNow">بررسی یادآورها</button></div><div id="notificationsList" class="notification-list"></div></div></section>
+      <div class="ud-line"><button class="secondary" data-save-options>ذخیره</button><button class="text-btn" data-go="food">تنظیم یادآور رزرو در بخش غذا</button></div></div><div class="panel reminder-settings-panel"><div><h3>زمان‌بندی یادآورها</h3><p>این گزینه‌ها برای همه تمرین‌هایی که موعد دارند اعمال می‌شود.</p></div><div class="reminder-options"><label><input type="checkbox" value="7" checked> ۷ روز قبل</label><label><input type="checkbox" value="3" checked> ۳ روز قبل</label><label><input type="checkbox" value="1" checked> ۱ روز قبل</label><label><input type="checkbox" value="0" checked> همان روز</label></div><div class="reminder-actions"><button class="primary" id="saveReminderSettings">ذخیره زمان‌بندی</button><button class="secondary" id="enableNotifications">فعال‌سازی اعلان دسکتاپ</button><span id="notificationPermissionStatus" class="status"></span></div><p class="help">اعلان داخل برنامه ذخیره می‌شود. پنجره اعلان دسکتاپ وقتی نمایش داده می‌شود که UniDesk در Chrome باز باشد و مجوز اعلان را داده باشی.</p></div><div class="panel" id="mobilePushPanel"><h3>اعلان Push روی همین دستگاه</h3><p>در مرورگرهای پشتیبانی‌شده، حتی با بسته بودن برنامه، فقط پیام عمومی ارسال می‌شود؛ بدون نام درس یا غذا. این مجوز با پایان نشست منقضی می‌شود.</p><div class="ud-line"><button type="button" class="secondary" id="enablePush" disabled>فعال‌سازی Push</button><button type="button" class="secondary" id="disablePush" disabled>قطع Push</button></div><p id="pushStatus" role="status"></p></div><div class="panel" id="notifyPreferences"><h3>اعلان‌های هوشمند و تلگرام</h3><p>اعلان‌های داخلی هنگام اجرای سرور تولید می‌شوند، حتی اگر تب مرورگر بسته باشد.</p><div class="notify-grid" id="notifyKinds"></div><label><input id="notifyBackground" type="checkbox"> همگام‌سازی خودکار منو و مودل (فقط با اتصال معتبر دانشگاه)</label><hr><label><input type="checkbox" id="notifyTelegram"> ارسال اعلان عمومی به تلگرام</label><p class="help">عنوان کلی اعلان به تلگرام می‌رود، نه نام درس، غذا یا اطلاعات حساب دانشگاه. پیام‌های قدیمی ارسال نمی‌شوند.</p><div class="ud-line"><button type="button" class="secondary" id="notifyLink">اتصال بات</button><a id="notifyBotLink" hidden target="_blank" rel="noopener noreferrer">باز کردن بات و Start</a><button type="button" class="secondary" id="notifyUnlink">قطع اتصال</button><button type="button" class="text-btn" id="notifyRefresh">بررسی اتصال</button></div><p id="notifyConnection" role="status"></p><div class="ud-line"><label>شروع سکوت (ساعت تهران)<select id="notifyQuietStart"></select></label><label>پایان سکوت<select id="notifyQuietEnd"></select></label></div><p class="help">ساعت‌های یکسان یعنی بدون زمان سکوت.</p><hr><label><input type="checkbox" id="notifyAnalytics"> مشارکت اختیاری در آمار استفاده از قابلیت‌ها</label><p class="help">فقط نوع قابلیت، روز و شناسه داخلی حساب؛ بدون متن تکلیف، پیام یا نظر. آمار ۳۰ روز نگهداری می‌شود و با غیرفعال کردن حذف می‌شود.</p><button class="primary" id="notifySave">ذخیره تنظیمات اعلان</button><p id="notifyStatus" role="status"></p></div><div class="panel notification-list-panel"><div class="panel-head"><div><h3>تاریخچه اعلان‌ها</h3><p>یادآورها، رزرو، منو و تغییرات دانشگاه</p></div><button class="text-btn" id="checkRemindersNow">بررسی یادآورها</button></div><div id="notificationsList" class="notification-list"></div></div></section>
 
     <section id="page-courses" class="page"><div class="toolbar"><div><h2>درس‌های من</h2><p>درس‌ها را بساز تا فایل‌ها و تمرین‌ها را به آن‌ها وصل کنی.</p></div><button class="primary" id="addCourse">＋ درس جدید</button></div><div id="coursesGrid" class="cards-grid"></div></section>
 
-    <section id="page-files" class="page"><div class="toolbar"><div><h2>فایل‌ها و منابع</h2><p>PDF، Word، پاورپوینت و جزوه‌ها روی دستگاه خودت نگهداری می‌شوند.</p></div><button class="primary" id="uploadButton">＋ افزودن فایل</button></div><div class="upload-zone" id="dropZone"><div class="upload-symbol">⇧</div><b>فایل را اینجا رها کن یا برای انتخاب کلیک کن</b><span>PDF · DOCX · PPTX · TXT · Markdown · Excel · تصاویر — حداکثر ۳۵ مگابایت</span><input type="file" id="fileInput" hidden multiple></div><div class="filter-row"><select id="fileKindFilter"><option value="all">همه فایل‌ها</option><option value="assignment">تمرین</option><option value="lecture">جزوه و منبع</option><option value="presentation">ارائه</option><option value="other">سایر</option></select><select id="fileCourseFilter"><option value="all">همه درس‌ها</option></select></div><div id="materialsGrid" class="cards-grid"></div><div class="panel-head resource-section-head"><div><h3>منابع لینک‌شده از Moodle</h3><p>لینک فایل‌ها و منابعی که از صفحات درس استخراج شده‌اند.</p></div></div><div id="resourcesGrid" class="cards-grid"></div></section>
+    <section id="page-files" class="page"><div class="toolbar"><div><h2>فایل‌ها و منابع</h2><p>PDF، Word، پاورپوینت و جزوه‌ها در فضای خصوصی حساب تو نگهداری می‌شوند.</p></div><button class="primary" id="uploadButton">＋ افزودن فایل</button></div><div class="upload-zone" id="dropZone"><div class="upload-symbol">⇧</div><b>فایل را اینجا رها کن یا برای انتخاب کلیک کن</b><span>PDF · DOCX · PPTX · TXT · Markdown · Excel · تصاویر — حداکثر ۳۵ مگابایت</span><input type="file" id="fileInput" hidden multiple></div><div class="filter-row"><select id="fileKindFilter"><option value="all">همه فایل‌ها</option><option value="assignment">تمرین</option><option value="lecture">جزوه و منبع</option><option value="presentation">ارائه</option><option value="other">سایر</option></select><select id="fileCourseFilter"><option value="all">همه درس‌ها</option></select></div><div id="materialsGrid" class="cards-grid"></div><div class="panel-head resource-section-head"><div><h3>منابع لینک‌شده از Moodle</h3><p>لینک فایل‌ها و منابعی که از صفحات درس استخراج شده‌اند.</p></div></div><div id="resourcesGrid" class="cards-grid"></div></section>
 
     <section id="page-notes" class="page"><div class="toolbar"><div><h2>یادداشت و خلاصه‌ها</h2><p>نکات کلاس، خلاصه درس و خلاصه ارائه‌ها را یک‌جا نگه دار.</p></div><button class="primary" id="addNote">＋ یادداشت جدید</button></div><div class="filter-row"><select id="noteKindFilter"><option value="all">همه یادداشت‌ها</option><option value="note">یادداشت شخصی</option><option value="lesson_summary">خلاصه درس</option><option value="presentation_summary">خلاصه ارائه</option></select><select id="noteCourseFilter"><option value="all">همه درس‌ها</option></select></div><div id="notesGrid" class="notes-grid"></div></section>
 
 
     <section id="page-profile" class="page"><button id="replayGuide" class="secondary">نمایش دوبارهٔ راهنمای شروع</button><div class="toolbar"><div><h2>پروفایل من</h2><p>نام نمایشی و اطلاعات ورود به دانشگاه را مدیریت کن.</p></div></div><div class="panel profile-panel"><div class="profile-avatar">U</div><div class="profile-form"><label for="profileDisplayName">نام نمایشی</label><input id="profileDisplayName" maxlength="80" placeholder="نام دلخواه" autocomplete="given-name"><small>این نام در داشبورد شخصی تو نمایش داده می‌شود.</small><button class="primary" id="saveProfile" type="button">ذخیره پروفایل</button><small>MAIL_STATUS</small><div MAIL_VISIBILITY><button type="button" class="secondary" id="sendVerify">ارسال کد تأیید ایمیل</button><input id="verifyToken" dir="ltr" placeholder="کد ایمیل"><button class="primary" type="button" id="verifyNow">تأیید ایمیل</button></div>
-<button type="button" id="install" class="secondary">نصب روی دستگاه</button><small id="installHint"></small>
+<button type="button" id="install" class="secondary">نصب روی دستگاه</button><small id="installHint" role="status"></small>
+<details class="offline-settings"><summary>خلاصه آفلاین روی این دستگاه</summary><p>اختیاری؛ برنامه هفتگی، نزدیک‌ترین تکالیف و انتخاب‌های غذای ۷ روز آینده با رمز جداگانه فقط روی همین مرورگر ذخیره می‌شوند. اعتبار ۲۴ ساعت؛ روی دستگاه مشترک فعال نکن. از رمز دانشگاه یا UniDesk استفاده نکن.</p><form id="offlineSaveForm"><label>رمز آفلاین (حداقل ۱۰ نویسه)<input id="offlinePin" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><label>تکرار رمز<input id="offlinePinConfirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><button type="submit" class="secondary">دریافت و ذخیره خلاصه رمزگذاری‌شده</button></form><p id="offlineSettingsStatus" role="status"></p><a id="openOffline" href="/static/offline.html" hidden>مشاهده خلاصه آفلاین</a><button type="button" id="removeOffline" class="secondary">حذف خلاصه از دستگاه</button></details>
 <div id="profileStatus" class="status"></div><button class="secondary" id="logoutAll" type="button">خروج از همهٔ دستگاه‌ها</button></div></div>      <div class="panel profile-panel">
         <div class="profile-avatar">AUT</div>
         <p HOSTED_INFO>این سرور رمز دانشگاه را نمی‌گیرد. برای عضویت خودکار در گفتگوی کلاس، ایمیل ثبت‌شده در درس را تأیید کن یا از نماینده لینک بگیر.</p>
         <form AUT_VISIBILITY class="profile-form" id="autForm" method="post" autocomplete="off">
           <h3>اتصال دانشگاه · CAS</h3>
-          <small>این اتصال برای غذا و درس‌هاست. در اجرای شخصی، اطلاعات ورود حداکثر یک ساعت در حافظهٔ همین دستگاه می‌ماند.</small>
+          <small>این اتصال برای غذا و درس‌هاست. اطلاعات ورود AUT_DURATION می‌ماند و روی دیسک ذخیره نمی‌شود.</small>
           <label for="autName">نام کاربری دانشگاه</label>
           <input id="autName" dir="ltr" maxlength="128" required autocomplete="off" spellcheck="false">
           <label for="autSecret">رمز عبور</label>
           <input id="autSecret" type="password" dir="ltr" maxlength="512" required autocomplete="off">
-          <div class="ud-line"><button class="primary" id="saveAut" type="submit">اتصال یک‌ساعته</button>
+          <label SERVER_CONSENT><input type="checkbox" id="autConsent"> موافقم اطلاعات ورود دانشگاه موقتاً در حافظه سرور برای دریافت اطلاعات و رزروهای مجاز استفاده شود؛ هر زمان می‌توانم اتصال را قطع کنم.</label><div class="ud-line"><button class="primary" id="saveAut" type="submit">اتصال موقت</button>
           <button class="secondary" id="forgetAut" type="button" hidden>قطع اتصال</button></div>
           <div role="status" id="autStatus"></div>
           <small>پس از اولین ورود موفق، این حساب به همان نام کاربری دانشگاه متصل می‌ماند. قطع اتصال، سوابق قبلی را حذف نمی‌کند.</small>
@@ -200,7 +202,7 @@
 
     <section id="page-settings" class="page"><div class="toolbar"><div><h2>اتصال‌ها و تنظیمات</h2><p>اتصال موقت دانشگاه را از پروفایل مدیریت کن.</p></div></div>
       <div class="settings-grid settings-grid-refined">
-        <div class="panel settings-panel"><h3>اتصال دانشگاه امیرکبیر</h3><p>برای اتصال به دانشگاه ابتدا وارد پروفایل شو. برای دریافت غذا به صفحهٔ غذا برو.</p><div class="ud-line"><button class="primary" id="syncCourses">دریافت درس‌ها و تکالیف</button></div><p id="uniStatus" role="status"></p><button class="secondary" id="guidedCourses" hidden>دریافت با ورود در پنجرهٔ مودل</button></div>
+        <div class="panel settings-panel"><h3>اتصال دانشگاه امیرکبیر</h3><p>برای اتصال به دانشگاه ابتدا وارد پروفایل شو. برای دریافت غذا به صفحهٔ غذا برو.</p><div class="ud-line"><button class="primary" id="syncCourses">دریافت درس‌ها و تکالیف</button></div><p id="uniStatus" role="status"></p><p id="onlineStatus" role="status"></p><button class="secondary" id="guidedCourses" hidden>دریافت با ورود در پنجرهٔ مودل</button></div>
         <section class="panel settings-panel" id="updates" aria-labelledby="updatesTitle">
           <h3 id="updatesTitle">به‌روزرسانی یونی‌دسک</h3>
           <p>نسخهٔ در حال اجرا <bdi id="currentVersion" dir="ltr">UD_APP_VERSION</bdi></p>
@@ -225,7 +227,7 @@
  <details id="joinBox"><summary>لینک دعوت دارم</summary><form id="joinForm"><input required id="inviteInput" placeholder="لینک دعوت" dir="ltr"><input required id="joinName" maxlength="35" placeholder="نام برای تأیید نماینده"><button>درخواست عضویت</button></form></details></aside>
  <div id="chooseRoom">از فهرست، کلاس موردنظرت را انتخاب کن.</div>
  <article id="conversation" hidden>
-  <div class="chrow"><button id="leaveRoom">کلاس‌ها ←</button><div class="chgrow"><b id="roomName"></b><small id="roomStatus"></small></div><button id="muteRoom">بی‌صدا</button></div>
+  <div class="chrow"><button id="leaveRoom">کلاس‌ها ←</button><div class="chgrow"><b id="roomName"></b><small id="roomStatus"></small><small id="roomTransport" role="status"></small></div><button id="muteRoom">بی‌صدا</button></div>
   <div class="chbar" id="chatTabs"><button data-pane="messages">گفتگو</button><button data-pane="pulse">نبض کلاس</button><button data-pane="boards">عکس تخته</button><button data-pane="highlights">محبوب‌ها</button><button data-pane="people">اعضا</button><button data-pane="prefs">هویت من</button></div>
   <div id="roomNotice" role="status"></div>
   <div id="chatExtra" hidden></div>
@@ -255,12 +257,12 @@
 <div class="toolbar"><div><h2>وضعیت یونی‌دسک</h2><p id="admStamp" role="status"></p></div><button class="secondary" id="admRefresh">به‌روزرسانی</button></div>
 <div class="admMetrics" id="admMetrics"></div>
 <div class="panel"><h3>ارتباط با دانشگاه · ۷ روز اخیر</h3><p id="admConnector"></p><div id="admOps"></div><p id="admErrors"></p></div>
-<div class="panel"><h3>دسترسی به قابلیت‌ها</h3><div id="admFlags"></div></div>
+<div class="panel"><h3>آمار استفاده اختیاری · ۷ روز اخیر</h3><p id="productMetricsStatus"></p><div id="productMetrics"></div></div><div class="panel"><h3>دسترسی به قابلیت‌ها</h3><div id="admFlags"></div></div>
 <div class="panel"><h3>حساب‌های کاربری</h3><form id="admFind"><input id="admQuery" type="search" placeholder="جست‌وجوی ایمیل" aria-label="جست‌وجوی ایمیل" maxlength="190"><button class="secondary">جست‌وجو</button></form>
 <div id="admMembers"></div><div class="ud-line"><button class="secondary" id="admPrev">قبلی</button><small id="admPage"></small><button class="secondary" id="admNext">بعدی</button></div></div>
 </section>
-<nav id="mobileNav" aria-label="منوی اصلی"><button class="nav active" data-page="home">خانه</button><button class="nav" data-page="food">غذا</button><button class="nav" data-page="tasks">تمرین‌ها</button><button class="nav" data-page="schedule">برنامه</button><button id="moreNav" aria-expanded="false">بیشتر</button></nav>
-<footer>UniDesk Web <span>نسخهٔ آزمایشی ۲.۲</span></footer>
+<button type="button" id="mobileReview" hidden class="primary"></button><nav id="mobileNav" aria-label="منوی اصلی"><button class="nav active" data-page="home">خانه</button><button class="nav" data-page="food">غذا</button><button class="nav" data-page="tasks">تمرین‌ها</button><button class="nav" data-page="schedule">برنامه</button><button id="moreNav" aria-expanded="false" aria-controls="mobileMoreMenu">بیشتر</button></nav>
+<footer>UniDesk Web <span>نسخهٔ آزمایشی ۳.۳</span></footer>
   </main>
 </div>
 
@@ -283,5 +285,5 @@
   <span id="waitTime" aria-live="off"></span>
 </dialog>
 <div id="toast" role="status" class="toast"></div>
-<script src="/static/app.js?v=3.0.3"></script>
-<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.0.0"></script><script src="/static/updates.js?v=3.0.2"></script><script src="/static/desktop.js?v=3.0.2"></script><script src="/static/chat.js?v=3.0.1"></script></body></html>
+<script src="/static/app.js?v=3.6.0"></script>
+<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.3.0"></script><script src="/static/updates.js?v=3.0.2"></script><script src="/static/desktop.js?v=3.0.2"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.6.0"></script><script src="/static/push.js?v=3.6.0"></script></body></html>

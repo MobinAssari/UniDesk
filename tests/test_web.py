@@ -186,7 +186,10 @@ class Web(unittest.TestCase):
                 self.assertEqual(guest.get(icon['src']).status_code,200)
             worker=guest.get('/sw.js')
             self.assertEqual(worker.status_code,200)
-            self.assertNotIn('caches.',worker.text)
+            # 3.6 deliberately caches only a public offline shell; behavioral allowlist is tested in mobile.cjs.
+            self.assertIn('ud-public-offline-v36',worker.text)
+            self.assertIn("r.method!=='GET'",worker.text)
+            self.assertIn("credentials:'omit'",worker.text)
             self.assertIn('no-store',self.a.get('/').headers['cache-control'])
 
     def test_private_comments(self):
