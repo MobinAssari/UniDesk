@@ -16,7 +16,7 @@
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),9000);
     try{
-      const response=await fetch('https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt',{
+      const response=await fetch('https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt?check='+Date.now(),{
         credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:controller.signal
       });
       if(!response.ok)throw Error('unavailable');

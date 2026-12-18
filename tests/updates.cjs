@@ -5,7 +5,7 @@ const nodes={checkUpdate:{},updateStatus:{},currentVersion:{textContent:'2.4.0-b
 let remote,calls=0;
 const fetch=async(url,options)=>{
  calls++;
- assert.equal(url,'https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt');
+ assert.equal(url.split('?')[0],'https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt');
  assert.equal(options.credentials,'omit');
  if(remote===null)throw Error('offline');
  return {ok:remote!==false,text:async()=>remote};

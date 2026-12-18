@@ -11,6 +11,15 @@ from fastapi import HTTPException, Request
 import updater
 
 
+def confirm_local_install(version):
+    if os.name != 'nt':
+        return False
+    import ctypes
+    prompt = f"نسخهٔ {version} یونی‌دسک از GitHub نصب شود؟\nبرنامه پس از پشتیبان‌گیری دوباره اجرا می‌شود. اگر خودت درخواست نصب ندادی، خیر را انتخاب کن."
+    # Native yes/no prompt, default No, foreground, warning icon.
+    return ctypes.windll.user32.MessageBoxW(None, prompt, "UniDesk", 0x10134) == 6
+
+
 def run():
     if os.getenv("PUBLIC_ORIGIN") or os.getenv("DATABASE_URL"):
         raise SystemExit("Use Compose for a server. Unset PUBLIC_ORIGIN and DATABASE_URL for local use.")
@@ -26,23 +35,31 @@ def run():
     staged={}
 
     if enabled:
+        def local(request):
+            return (request.client is not None and request.client.host=='127.0.0.1'
+                    and request.headers.get('host')=='127.0.0.1:8766'
+                    and request.headers.get('origin')=='http://127.0.0.1:8766')
+
         def authorized(request: Request):
             key = request.headers.get('x-ud-desktop','').encode()
-            return (request.client.host=='127.0.0.1'
-                    and request.headers.get('origin')=='http://127.0.0.1:8766'
-                    and secrets.compare_digest(key,token.encode()))
+            return local(request) and secrets.compare_digest(key,token.encode())
 
         @main.app.post('/api/desktop/check')
         def check(request: Request):
-            return {'ready': authorized(request)}
+            return {'ready': authorized(request), 'native': os.name=='nt' and local(request)}
 
         @main.app.post('/api/desktop/install')
         def install(request:Request, version:str):
-            if not authorized(request):
+            native = local(request) and os.name=='nt' and request.headers.get('x-ud-confirm')=='windows'
+            if not native and not authorized(request):
                 raise HTTPException(403,'از تب اصلی برنامه روی کامپیوتر استفاده کن.')
             if not lock.acquire(False):
                 raise HTTPException(409,'به‌روزرسانی در جریان است.')
             try:
+                if updater.number(version) <= updater.number(main.APP_VERSION):
+                    raise updater.UpdateError('نسخهٔ انتخابی جدیدتر نیست.')
+                if native and not confirm_local_install(version):
+                    raise updater.UpdateError('نصب تأیید نشد.')
                 staged.update(updater.validate(root,updater.download(),version))
             except Exception as exc:
                 lock.release()

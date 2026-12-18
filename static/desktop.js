@@ -20,11 +20,17 @@
   if(mode!=='launcher')return explain('برنامه بدون ابزار راه‌اندازی اجرا شده و نصب خودکار فعال نیست. '+launch);
   if(!local)return explain('نصب خودکار فقط در آدرس محلی تب اصلی فعال است. '+launch);
   if(blocked)return explain('مرورگر اجازهٔ ذخیرهٔ مجوز نصب را نمی‌دهد. ذخیره‌سازی سایت را فعال کن و برنامه را دوباره اجرا کن.');
-  if(!token)return explain('این تب مجوز نصب ندارد. به تب اصلی برنامه برگرد. اگر بسته شده، '+launch);
-  explain('');
+  let native=false;
+  if(!token)explain('این تب مجوز نصب ندارد. به تب اصلی برنامه برگرد. اگر بسته شده، '+launch);
+  else explain('');
   install.canInstall=async()=>{
     try{
-      const data=await api('/api/desktop/check',{method:'POST',headers:{'X-UD-Desktop':token},signal:AbortSignal.timeout(4500)});
+      const data=await api('/api/desktop/check',{method:'POST',headers:{'X-UD-Desktop':token||''},signal:AbortSignal.timeout(4500)});
+      native=!data.ready && data.native===true;
+      if(native){
+        explain('برای نصب، درخواست را در پنجرهٔ ویندوز تأیید کن.');
+        return true;
+      }
       explain(data.ready?'':'مجوز نصب این تب دیگر معتبر نیست. '+launch);
       return data.ready===true;
     }catch{
@@ -41,14 +47,14 @@
   }
   install.onclick=async()=>{
     const version=install.dataset.version;
-    if(!version||!confirm('نسخهٔ '+version+' از مخزن عمومی یونی‌دسک نصب شود؟ ابتدا کارهایت را ذخیره کن و مطمئن شو رزروی در حال ثبت نیست. برنامه پس از پشتیبان‌گیری دوباره اجرا می‌شود و اتصال موقت دانشگاه قطع خواهد شد.'))return;
+    if(!version||(!native&&!confirm('نسخهٔ '+version+' از مخزن عمومی یونی‌دسک نصب شود؟ ابتدا کارهایت را ذخیره کن و مطمئن شو رزروی در حال ثبت نیست. برنامه پس از پشتیبان‌گیری دوباره اجرا می‌شود و اتصال موقت دانشگاه قطع خواهد شد.')))return;
     install.disabled=check.disabled=true;
     const dialog=document.getElementById('updateWait'),label=document.getElementById('updateProgress');
     dialog.oncancel=e=>e.preventDefault();
-    label.textContent='در حال دریافت و بررسی فایل‌های نسخهٔ جدید…';
+    label.textContent=native?'تأیید در ویندوز و دریافت نسخهٔ جدید…':'در حال دریافت و بررسی فایل‌های نسخهٔ جدید…';
     dialog.showModal();
     try{
-      await api('/api/desktop/install?version='+encodeURIComponent(version),{method:'POST',headers:{'X-UD-Desktop':token}});
+      await api('/api/desktop/install?version='+encodeURIComponent(version),{method:'POST',headers:native?{'X-UD-Confirm':'windows'}:{'X-UD-Desktop':token}});
       label.textContent='در حال پشتیبان‌گیری، نصب و راه‌اندازی دوباره…';
       for(let i=0;i<120;i++){
         await new Promise(resolve=>setTimeout(resolve,1000));
