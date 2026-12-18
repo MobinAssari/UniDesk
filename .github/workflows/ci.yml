@@ -43,8 +43,5 @@ jobs:
           ref: 48ced5b82cf7548c649af6ad8cfca202aade9179
           path: .baseline
           persist-credentials: false
-      - name: Match the LF line endings of the published 3.11 ZIP
-        if: runner.os == 'Windows'
-        run: git -C .baseline -c core.autocrlf=false checkout-index --force --all
       - name: Exercise upgrade and rollback in an isolated copy
         run: python .github/check_upgrade.py

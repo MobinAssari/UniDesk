@@ -2,7 +2,7 @@
 import io
 import json
 from pathlib import Path
-import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -24,7 +24,9 @@ with tempfile.TemporaryDirectory() as tmp:
     old = json.loads((baseline / updater.MANIFEST).read_bytes())
     for name in [*old, *extra]:
         (root / name).parent.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(baseline / name, root / name)
+        # Read the committed bytes, before Windows checkout line-ending conversions.
+        blob = subprocess.check_output(['git', 'cat-file', 'blob', 'HEAD:' + name], cwd=baseline)
+        (root / name).write_bytes(blob)
     sentinel = root / 'web-data' / 'example'
     sentinel.parent.mkdir()
     sentinel.write_bytes(b'preserve me')
