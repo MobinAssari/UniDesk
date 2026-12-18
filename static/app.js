@@ -3,7 +3,7 @@ const state = {courses:[],tasks:[],materials:[],resources:[],notes:[],schedule:[
 const pages = {chat:'گفتگوی کلاس‌ها',admin:"مدیریت سامانه",home:'داشبورد',tasks:'تمرین‌ها و ددلاین‌ها',calendar:'تقویم شمسی',food:'غذا و رزرو',schedule:'برنامه هفته',notifications:'اعلان‌ها',courses:'درس‌های من',files:'فایل‌ها و منابع',notes:'یادداشت و خلاصه‌ها',profile:'پروفایل من',settings:'اتصال‌ها و تنظیمات'};
 const fa = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function api(url, options={}) { const r=await fetch(url,{...options,cache:'no-store',headers:{'X-UD-Page':document.querySelector('meta[name=ud-page]').content,...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(options.headers||{})}}); if(r.status===401 || r.headers.get('x-session-ended')){location.replace('/');throw Error('نشست پایان یافت')}const raw=await r.text(); let data={}; try{data=raw?JSON.parse(raw):{}}catch{} if(!r.ok) throw new Error(data.detail||raw.slice(0,240)||`خطای سرور ${r.status}`); return data; }
+async function api(url, options={}) { if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Error('آفلاین هستی؛ هیچ درخواستی ارسال نشد.');let r;try{r=await fetch(url,{...options,cache:'no-store',headers:{'X-UD-Page':document.querySelector('meta[name=ud-page]').content,...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(options.headers||{})}})}catch(error){document.dispatchEvent(new CustomEvent('ud-network-failure'));throw Error('ارتباط قطع شد؛ اگر عملیاتی در حال ثبت بود، نتیجه را پس از اتصال بررسی کن.')}if(r.ok)document.dispatchEvent(new CustomEvent('ud-network-ok')); if(r.status===401 || r.headers.get('x-session-ended')){window.UDOffline?.clear();location.replace('/');throw Error('نشست پایان یافت')}const raw=await r.text(); let data={}; try{data=raw?JSON.parse(raw):{}}catch{} if(!r.ok) throw new Error(data.detail||raw.slice(0,240)||`خطای سرور ${r.status}`); return data; }
 function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
 function showPage(name){document.dispatchEvent(new CustomEvent('ud-page',{detail:name}));if(name!=='profile')$('autSecret').value='';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));$('pageTitle').textContent=pages[name];$('quickAdd').style.display=['home','food','admin'].includes(name)?'none':'inline-flex';if(name==='home')renderHome();if(name==='tasks')renderTasks();if(name==='calendar')renderCalendar();if(name==='food')renderFood();if(name==='schedule')renderSchedule();if(name==='notifications')renderNotifications();if(name==='courses')renderCourses();if(name==='files')renderMaterials();if(name==='notes')renderNotes();if(name==='profile')renderProfile();}
 document.querySelectorAll('.nav[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
@@ -397,7 +397,7 @@ function syncCourses(guided=false){
       await loadAll();
       return data.message;
     }catch(error){
-      $('guidedCourses').hidden=false;
+      $('guidedCourses').hidden=$('installDesktopUpdate').dataset.mode==='hosted';
       throw error;
     }finally{$('syncCourses').disabled=false}
   },'uniStatus');
@@ -636,10 +636,12 @@ function accountState(name){
   $('autStatus').textContent=name?'اتصال موقت فعال است.':'اتصال دانشگاه فعال نیست.';
 }
 async function accountInfo(){
+  if($('onlineStatus')) api('/api/online/status').then(s=>{$('onlineStatus').textContent=(s.mode==='hosted'?'حالت سرور · PostgreSQL':'حالت شخصی · SQLite')+' · رزرو پس‌زمینه: '+(s.scheduler_running?'آماده':'متوقف')}).catch(()=>{});
   try{
     const info=await accountAction('status');
     if($('autName').value||$('autSecret').value)return;
     accountState(info.username);
+    if(info.expires_at) $('autStatus').textContent='اتصال موقت تا '+new Date(info.expires_at*1000).toLocaleString('fa-IR')+' معتبر است.';
     if(!info.available){
       window.connectionLabel?.(null);
       $('autStatus').textContent='اتصال دانشگاه روی این سرور فعال نیست.';
@@ -658,11 +660,11 @@ async function accountChange(forget){
       accountState('');
       $('autStatus').textContent='اتصال این نشست قطع شد.';
     }else{
-      const data=await accountAction('save',{username:$('autName').value.trim(),password:$('autSecret').value});
+      const data=await accountAction('save',{username:$('autName').value.trim(),password:$('autSecret').value,consent:$('autConsent').checked});
       accountState(data.username);
       window.backgroundMenu?.(true);
       saved=true;
-      $('autStatus').textContent='اطلاعات موقت دریافت شد. اعتبار آن هنگام دریافت منو یا درس‌ها بررسی می‌شود.';
+      $('autStatus').textContent='اطلاعات موقت دریافت شد. اعتبار هنگام دریافت منو یا درس‌ها بررسی می‌شود.'+(data.expires_at?' پایان اتصال: '+new Date(data.expires_at*1000).toLocaleString('fa-IR'):'');
     }
   }catch(e){$('autStatus').textContent=(saved?'حساب ذخیره شد. ':'')+e.message}
   finally{$('autSecret').value='';$('saveAut').disabled=$('forgetAut').disabled=false}
@@ -692,11 +694,11 @@ document.querySelectorAll('[data-close-dialog]').forEach(button=>button.onclick=
 $('logoutAll').onclick=async()=>{
   if(foodBusy)return toast('تا پایان عملیات صبر کن.');
   if(!confirm('از حساب یونی‌دسک در تمام دستگاه‌ها خارج می‌شوی. ادامه می‌دهی؟'))return;
-  try{await api('/api/me/logout-all',{method:'POST'}); location.replace('/')}catch(e){toast(e.message)}
+  try{await api('/api/me/logout-all',{method:'POST'});window.UDOffline?.clear(); location.replace('/')}catch(e){toast(e.message)}
 };
 $('logout').onclick=async()=>{
   if(foodBusy)return toast('تا پایان عملیات صبر کن.');
-  try{await api('/auth/logout',{method:'POST'}); location.replace('/')}catch(e){toast(e.message)}
+  try{await api('/auth/logout',{method:'POST'});window.UDOffline?.clear(); location.replace('/')}catch(e){toast(e.message)}
 };
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 bootUniDesk().catch(e=>{console.error('UniDesk boot error:',e);showBootStatus('UniDesk نتوانست راه‌اندازی شود',e.message||'خطای نامشخص در اتصال به سرور محلی',true)});

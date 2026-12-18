@@ -7,7 +7,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 set "PY=.venv\Scripts\python.exe"
 "%PY%" -c "import sys,sqlite3;assert sys.version_info>=(3,11) and sqlite3.sqlite_version_info>=(3,35)" || goto fail
-"%PY%" -c "import fastapi,uvicorn,multipart,jdatetime,psycopg,playwright.sync_api,PIL" 2>nul
+"%PY%" -c "import fastapi,uvicorn,multipart,jdatetime,psycopg,playwright.sync_api,PIL,cryptography.fernet" 2>nul
 if errorlevel 1 (
   "%PY%" -m pip install -r requirements.txt || goto fail
 )

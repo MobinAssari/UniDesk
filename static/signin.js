@@ -30,7 +30,7 @@ async function submit(kind){
     if(!r.ok)throw Error((await r.json()).detail);
     if(kind==='request-code')el('message').textContent='در صورت معتبر بودن درخواست، کد به ایمیلت ارسال می‌شود. اعتبار کد ۱۵ دقیقه است. پوشهٔ اسپم را هم ببین.';
     else if(kind==='reset'){selectMode('login');el('message').textContent='رمز تغییر کرد. با رمز جدید وارد شو.'}
-    else location.replace('/');
+    else {window.UDOffline?.clear();location.replace('/');}
   }catch(err){el('message').textContent=err.message||'اتصال برقرار نشد.'}
   finally{buttons.forEach(b=>b.disabled=false)}
 }

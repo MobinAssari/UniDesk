@@ -1,3 +1,17 @@
+> 3.9.0-beta — Chat change signals now share a fixed 120 ms refresh window.
+
+> Version 3.8.0-beta: authenticated WebSocket chat signals, HTTP fallback, reconnect and bounded connections. See `CHAT_FA.md`.
+
+> Version 3.6.1-beta: official transfer handoff and local read-only portal schema diagnostic; no automated official transfer yet. See `TRANSFER_REAL_FA.md`.
+
+> Version 3.6.0-beta: mobile refinement, encrypted optional offline snapshot and session-bound optional Web Push. See `MOBILE_FA.md`.
+
+> Version 3.5.0-beta: peer meal coordination, exact FIFO matching and private messages; no official transfer or payment. See `FOOD_EXCHANGE_FA.md`.
+
+> Version 3.4.0-beta: food discovery and private booking-cost insights. See `FOOD_INSIGHTS_FA.md`.
+
+> نسخه 3.3.0-beta: راهنمای قابلیت‌های جدید و تنظیم بات در `NOTIFICATIONS_FA.md`.
+
 # UniDesk
 
 میز کار دانشجویی فارسی برای مدیریت برنامهٔ هفتگی، درس‌ها، تمرین‌ها، یادداشت‌ها و رزرو غذا در دانشگاه امیرکبیر.
@@ -6,7 +20,11 @@
 
 ## گفتگوی کلاس‌ها در نسخهٔ ۳.۰ بتا
 
-گفتگوی دائمی، نام و تصویر مستعار انتخابی، عکس تخته، نظرسنجی و وضعیت زندهٔ کلاس برای اعضای هر گروه در دسترس است. برای استفادهٔ مشترک یک سرور و فهرست معتبر کلاس یا دعوت نماینده لازم است. سرور رمز دانشگاه را دریافت نمی‌کند. اتصال مستقیم دانشگاه و رزرو با رمز فقط در اجرای شخصی فعال است. [راه‌اندازی کلاس‌ها](README_FA.md)
+گفتگوی دائمی، نام و تصویر مستعار انتخابی، عکس تخته، نظرسنجی و وضعیت زندهٔ کلاس برای اعضای هر گروه در دسترس است. برای استفادهٔ مشترک یک سرور و فهرست معتبر کلاس یا دعوت نماینده لازم است. در ۳.۲ اتصال سروری به‌صورت پیش‌فرض غیرفعال است و برای پایلوت با رضایت کاربر و تنظیمات امنیتی قابل فعال‌سازی است؛ رمز دانشگاه روی دیسک ذخیره نمی‌شود. [راه‌اندازی کلاس‌ها](README_FA.md)
+
+## نسخهٔ ۳.۲ بتا
+
+نظرات مشترک، زمان‌بند رزرو مستقل از تب مرورگر، حالت SQLite محلی و PostgreSQL سروری، تنظیمات ثبت‌نام دعوتی یا عمومی با تأیید ایمیل. [راهنمای نسخه ۳.۲](ONLINE_FA.md).
 
 ## شروع روی کامپیوتر شخصی
 

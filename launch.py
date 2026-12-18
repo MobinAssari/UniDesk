@@ -20,7 +20,7 @@ def run():
         updater.recover(root)
     import main
     main.app.state.desktop_mode = 'launcher' if enabled else 'custom'
-    server=uvicorn.Server(uvicorn.Config(main.app,host='127.0.0.1',port=8766,access_log=False,proxy_headers=False))
+    server=uvicorn.Server(uvicorn.Config(main.app,host='127.0.0.1',port=8766,access_log=False,proxy_headers=False,ws_max_size=4096,ws_max_queue=4))
     token=os.environ.pop('_UD_RESTART',None) or secrets.token_urlsafe(32)
     lock=threading.Lock()
     staged={}

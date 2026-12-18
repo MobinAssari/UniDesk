@@ -2,9 +2,17 @@
 const el=$, safe=esc, digits=fa, base='/api/chat';
 let noticeUntil=0,rooms=[],room='',feed=null,pane='messages',reply=0,edit=0,nonce='',pic='',waiting=false,active=false,
  generation=0,first=true,lastFloat='',cursor=0,oldPage=false,lastHTML='',menuId=0,sending=false;
+let readPending=false,readAck=0,roomListPending=false,feedFailures=0,nextFeed=0;
+let liveDirty=false;
+const realtime=globalThis.UDRealtime?.create('class',()=>{
+ if(!room||!active||document.hidden)return;
+ liveDirty=true;if(!waiting)refresh();
+},status=>{el('roomTransport').textContent=status==='live'?'● اتصال لحظه‌ای':status==='fallback'?'به‌روزرسانی خودکار':''});
+function syncLive(){if(room&&active&&!document.hidden)realtime?.start(room);else realtime?.stop()}
 const notices=new Set(),drafts=new Map(),emotes=['😂','❤️','💀','👍','📝','🔥'];
 const path=(sub,id=room)=>base+'/'+id+'/'+sub;
-const post=(url,obj)=>api(url,{method:'POST',body:JSON.stringify(obj)});
+const request=(url,options)=>globalThis.UDRealtime?.request(api,url,options)??api(url,options);
+const post=(url,obj)=>request(url,{method:'POST',body:JSON.stringify(obj)});
 const act=(op,data={},rid=room)=>post(path('act',rid),{op,...data});
 const btn=(title,op,val='',sel=false)=>'<button type="button" class="'+(sel?'selected':'')+'" data-cmd="'+op+'" data-val="'+safe(val)+'">'+safe(title)+'</button>';
 const card=(title,html)=>'<div class="chcard"><h3>'+safe(title)+'</h3>'+html+'</div>';
@@ -30,12 +38,14 @@ function list(){
  if(r) el('roomStatus').textContent=(r.live?'🔴 در حال برگزاری · ':'')+digits(r.online)+' آنلاین از '+digits(r.count)+' نفر';
 }
 async function refreshRooms(){
- const data=await api(base+'/rooms');
+ if(roomListPending)return;roomListPending=true;
+ try{const data=await api(base+'/rooms');
  rooms=data.rooms;list();
  if(room&&!rooms.some(x=>x.id===room&&!x.pending))leave();
+ }finally{roomListPending=false}
 }
 function leave(){
- waiting=false;
+ realtime?.stop();liveDirty=false;waiting=false;readAck=0;feedFailures=0;nextFeed=0;
  if(room)drafts.set(room,{text:el('messageText').value,reply,edit,nonce,pic,anon:el('asAnon').checked,board:el('isBoard').checked});
  generation++;room='';feed=null;first=true;oldPage=false;cursor=0;lastHTML='';lastFloat='';
  el('chatLayout').classList.remove('open');el('conversation').hidden=true;el('chooseRoom').hidden=false;
@@ -52,7 +62,7 @@ function openRoom(id){
  el('messageText').value=d.text||'';el('isBoard').checked=!!d.board;
  el('chatLayout').classList.add('open');el('chooseRoom').hidden=true;el('conversation').hidden=false;
  el('messagePane').hidden=true;el('chatExtra').hidden=true;
- el('roomNotice').textContent='دریافت گفتگو…';list();refresh(true);
+ el('roomNotice').textContent='دریافت گفتگو…';list();refresh(true);syncLive();
 }
 function icon(id){return /^[a-f0-9]{32}$/.test(id)?'<img alt="" class="chicon" data-img="'+id+'">':safe(id||'👤')}
 const blobs=new Map();
@@ -107,9 +117,9 @@ function drawFlow(){
 }
 async function mark(){
  const f=el('chatFlow');
- if(!room||!feed||pane!=='messages'||document.hidden||!active||f.scrollHeight-f.scrollTop-f.clientHeight>70||feed.last<=feed.reading)return;
- const id=room,last=feed.last;
- await act('read',{num:last},id).catch(()=>{});
+ if(!room||!feed||readPending||pane!=='messages'||document.hidden||!active||f.scrollHeight-f.scrollTop-f.clientHeight>70||feed.last<=Math.max(feed.reading,readAck))return;
+ const id=room,last=feed.last;readPending=true;
+ try{await act('read',{num:last},id);if(room===id)readAck=Math.max(readAck,last)}catch{}finally{readPending=false}
 }
 function vote(k,title,options){
  const v=feed.stats[k];
@@ -153,22 +163,22 @@ async function panel(next){
  images();
 }
 async function refresh(force=false){
- if(!room||(!force&&waiting)||!active)return;
- const id=room,gen=++generation;waiting=true;
+ if(!room||(!force&&(waiting||Date.now()<nextFeed))||!active)return;
+ const id=room,gen=++generation;waiting=true;liveDirty=false;
  try{
-  let data=await api(path('feed'+(cursor?'?before='+cursor:'')));
+  let data=await request(path('feed'+(cursor?'?before='+cursor:'')));
   if(gen!==generation)return;
   if(first&&!cursor&&data.first>data.reading+1){
    cursor=data.reading+81;oldPage=true;
-   data=await api(path('feed?before='+cursor));if(gen!==generation)return;
+   data=await request(path('feed?before='+cursor));if(gen!==generation)return;
   }
-  feed=data;
+  feed=data;feedFailures=0;nextFeed=0;
   if(Date.now()>noticeUntil)el('roomNotice').textContent=feed.suspended>Date.now()/1000?'ارسال تا ساعت '+time(feed.suspended)+' متوقف شده.':'';
   el('muteRoom').textContent=feed.prefs.mute?'فعال کردن اعلان':'بی‌صدا';
   if(first){el('asAnon').checked=drafts.get(room)?.anon??!!feed.prefs.defaultAnon;drafts.delete(room);await panel(pane);first=false}
   else if(pane==='messages'){drawFlow();images();mark()}
   else if(pane==='pulse'||pane==='people')set('chatExtra',pane==='pulse'?pulse():people());
- }catch(e){if(gen===generation)el('roomNotice').textContent=e.message+' · تلاش دوباره…'}
+ }catch(e){if(gen===generation){feedFailures++;nextFeed=Date.now()+Math.min(30000,2500*2**Math.min(feedFailures,4));el('roomNotice').textContent=e.message+' · تلاش دوباره…'}}
  finally{if(gen===generation)waiting=false}
 }
 async function upload(file,id){
@@ -191,6 +201,7 @@ el('sendChat').onsubmit=async e=>{
   if(file&&!pic)pic=await upload(file,id);
   await act(edit?'edit':'send',{text,num:edit,reply,anon:el('asAnon').checked,image:pic,board:el('isBoard').checked,nonce},id);
   if(room!==id)return;
+  noticeUntil=Date.now()+3000;el('roomNotice').textContent=edit?'ویرایش شد':'ارسال شد';
   reset();cursor=0;oldPage=false;lastHTML='';await refresh(true);
   el('chatFlow').scrollTop=el('chatFlow').scrollHeight;mark();
  }catch(e){noticeUntil=Date.now()+10000;if(room===id)el('roomNotice').textContent=e.message+' · برای تلاش دوباره ارسال را بزن.';fail(e)}
@@ -251,7 +262,7 @@ async function command(op,v){
   if(op==='edit'){
    const x=feed.messages.find(y=>y.seq===+v);if(!x)return;
    reset();edit=+v;el('messageText').value=x.text;
-  }else{if(edit)reset();reply=+v}
+  }else{if(edit)reset();reply=+v;nonce=''}
   compose();el('messageText').focus();return;
  }
  if(op==='cancel')return reset();
@@ -286,7 +297,8 @@ el('closeMessageMenu').onclick=()=>el('messageMenu').close();
 el('chatTabs').onclick=e=>{if(e.target.dataset.pane&&feed)panel(e.target.dataset.pane).catch(fail)};
 el('muteRoom').onclick=()=>command('mute','').catch(fail);
 el('leaveRoom').onclick=()=>{if(!sending)leave()};
-el('asAnon').onchange=compose;
+el('asAnon').onchange=()=>{nonce='';compose()};
+el('isBoard').onchange=()=>{nonce=''};
 el('messageFile').onchange=()=>{pic='';nonce='';compose()};
 el('messageText').oninput=()=>{nonce=''};
 el('messageText').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>760){e.preventDefault();el('sendChat').requestSubmit()}};
@@ -297,14 +309,18 @@ el('chatFlow').onpointerdown=e=>{
 };
 for(const ev of ['pointermove','pointerup','pointercancel'])el('chatFlow').addEventListener(ev,()=>clearTimeout(hold));
 document.addEventListener('ud-page',e=>{
- active=e.detail==='chat';
+ active=e.detail==='chat';syncLive();
  if(active){refreshRooms().catch(fail);if(room)refresh(true)}
  if(e.detail==='admin')admin().catch(fail);
 });
-setInterval(()=>{if(!document.hidden&&active&&room)refresh()},2500);
+setInterval(()=>{if(!document.hidden&&active&&room&&(!realtime?.live||liveDirty||feedFailures))refresh()},2500);
 setInterval(()=>{if(!document.hidden)refreshRooms().catch(()=>{})},14000);
 document.addEventListener('ud-courses-synced',()=>refreshRooms().catch(fail));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshRooms().catch(fail);refresh(true)}});
+document.addEventListener('visibilitychange',()=>{syncLive();if(!document.hidden){refreshRooms().catch(fail);refresh(true)}});
+globalThis.window?.addEventListener('online',()=>{realtime?.stop();syncLive();refreshRooms().catch(()=>{});refresh(true)});
+globalThis.window?.addEventListener('offline',()=>realtime?.stop());
+globalThis.window?.addEventListener('pagehide',()=>realtime?.stop());
+globalThis.window?.addEventListener('pageshow',syncLive);
 refreshRooms().catch(fail);
 if(location.hash.startsWith("#join="))sessionStorage.setItem("udInvite",location.hash.slice(6));const invite=sessionStorage.getItem('udInvite');
 if(invite){showPage('chat');el('inviteInput').value=invite;el('joinBox').open=true}

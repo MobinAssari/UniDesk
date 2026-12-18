@@ -36,7 +36,7 @@ def digest(data):
 
 
 def allowed(name):
-    return bool(re.fullmatch(r'([a-zA-Z0-9_]+\.(py|html)|(?:static|portal|migrations|tests)/[a-zA-Z0-9_-]+\.(?:py|js|cjs|css|txt|woff2|json|sql|webmanifest|png))', name))
+    return bool(re.fullmatch(r'([a-zA-Z0-9_]+\.(py|html)|(?:static|portal|migrations|tests)/[a-zA-Z0-9_-]+\.(?:py|js|cjs|css|txt|woff2|json|sql|webmanifest|png|html))', name))
 
 
 def inventory(root):
