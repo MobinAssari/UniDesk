@@ -38,11 +38,8 @@ $('page-admin').onclick=async e=>{
   b.disabled=true;
   try{await api('/api/admin/'+b.dataset.switch,{method:'PUT',body:JSON.stringify({enabled})});await refresh()}catch(e){toast(e.message)}finally{b.disabled=false}
 };
-function expand(open){document.body.classList.toggle('moreOpen',open);$('moreNav').setAttribute('aria-expanded',String(open))}
-$('moreNav').onclick=()=>expand(!document.body.classList.contains('moreOpen'));
-document.addEventListener('keydown',e=>{if(e.key==='Escape')expand(false)});
 document.addEventListener('ud-page',e=>{
-  expand(false);
+
   if(e.detail==='admin')refresh();
   if(innerWidth<=800)window.scrollTo(0,0);
 });

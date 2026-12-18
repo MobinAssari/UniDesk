@@ -8,26 +8,37 @@
 <meta name="theme-color" content="#101b2c">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/ud192.png">
-<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.10.0"><link rel="stylesheet" href="/static/chat.css?v=3"><link rel="stylesheet" href="/static/food-plus.css?v=3.5.0"><link rel="stylesheet" href="/static/mobile.css?v=3.6.0"></head>
+<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.11.0"><link rel="stylesheet" href="/static/chat.css?v=3"><link rel="stylesheet" href="/static/food-plus.css?v=3.5.0"><link rel="stylesheet" href="/static/mobile.css?v=3.6.0"></head>
 <body>
 <div class="app-shell">
   <aside class="sidebar" id="mobileMoreMenu">
     <div class="brand"><div class="brand-mark">U</div><div><b>UniDesk</b><small>مدیریت ترم تحصیلی</small></div></div>
-    <div class="nav-label">فضای کار</div>
-    <button class="nav active" data-page="home"><span>⌂</span> داشبورد</button>
-    <button class="nav" data-page="chat"><span>◯</span>گفتگوی کلاس‌ها <i id="chatBadge" class="nav-badge" hidden></i></button><button class="nav" data-page="tasks"><span>◷</span> تمرین‌ها و ددلاین‌ها</button>
-    <button class="nav" data-page="schedule"><span>▣</span> برنامه هفته</button>
-    <button class="nav" data-page="calendar"><span>▦</span> تقویم شمسی</button>
-    <button class="nav" data-page="food"><span>🍽</span> غذا و رزرو</button>
-    <button class="nav" data-page="courses"><span>▤</span> درس‌ها</button>
-    <button class="nav" data-page="files"><span>▧</span> فایل‌ها و منابع</button>
-    <button class="nav" data-page="notes"><span>✎</span> یادداشت و خلاصه‌ها</button>
-    <button class="nav" data-page="profile"><span>◉</span> پروفایل من</button>
-    <button class="nav" data-page="notifications"><span>♧</span> اعلان‌ها <i id="reminderBadge" class="nav-badge">۰</i></button>
-    <button class="nav" data-page="admin" ROLE_VISIBILITY><span>◫</span> مدیریت سامانه</button><div class="side-bottom"><div class="local-pill"><span></span> فضای شخصی یونی‌دسک</div><button class="nav" data-page="settings"><span>⚙</span> اتصال‌ها و تنظیمات</button></div>
+    <nav aria-label="منوی اصلی"><button type="button" class="nav active" data-page="home" aria-label="خانه">خانه</button>
+<button type="button" class="nav" data-page="food" aria-label="غذا">غذا</button>
+<button type="button" class="nav" data-page="schedule" aria-label="برنامه">برنامه</button>
+<button type="button" class="nav" data-page="courses" aria-label="درس‌ها">درس‌ها</button>
+<button type="button" class="nav" data-page="chat" aria-label="گفتگو">گفتگو<i id="chatBadge" class="nav-badge" hidden></i></button>
+</nav>
   </aside>
   <main class="main">
-    <header class="topbar"><div><div class="eyebrow"><bdi>EMAIL_TEXT</bdi></div><h1 id="pageTitle">داشبورد</h1></div><div class="top-actions"><button class="secondary" id="themeSwitch">ظاهر روشن</button><button class="secondary" id="logout">خروج</button><span class="today" id="todayLabel"></span><button class="primary" id="quickAdd" style="display:none">＋ افزودن تمرین</button></div></header>
+    <header class="topbar">
+      <h1 id="pageTitle">خانه</h1>
+      <div class="top-actions">
+        <span class="today" id="todayLabel"></span>
+        <button class="primary" id="quickAdd" hidden>＋ افزودن تمرین</button>
+        <button class="secondary" data-go="notifications">اعلان‌ها <i id="reminderBadge" class="nav-badge" style="display:none">۰</i></button>
+        <button class="secondary" data-go="profile">حساب من</button>
+      </div>
+    </header>
+    <nav class="sectionLinks" aria-label="برنامه" data-section="schedule" hidden>
+      <button data-go="schedule">هفته</button><button data-go="tasks">تمرین‌ها</button><button data-go="calendar">تقویم</button>
+    </nav>
+    <nav class="sectionLinks" aria-label="درس‌ها" data-section="courses" hidden>
+      <button data-go="courses">درس‌های من</button><button data-go="files">فایل‌ها</button><button data-go="notes">یادداشت‌ها</button>
+    </nav>
+    <nav class="sectionLinks" aria-label="حساب من" data-section="profile" hidden>
+      <button data-go="profile">پروفایل</button><button data-go="settings">تنظیمات و آپدیت</button><button data-go="admin" ROLE_VISIBILITY>مدیریت</button>
+    </nav>
     <div id="networkStatus" role="status" hidden></div>
     <div id="appBootStatus" class="app-boot-status" role="status" aria-live="polite" hidden>
       <div class="app-boot-status-copy"><b id="appBootTitle">وضعیت اتصال</b><span id="appBootMessage"></span></div>
@@ -79,26 +90,14 @@
         <button class="quick-access-card accent-violet" data-go="tasks" type="button">
           <span class="quick-icon">◷</span><span class="quick-copy"><b>تمرین‌ها و ددلاین‌ها</b><small>پیگیری و مدیریت تحویل‌ها</small></span><strong id="shortcutTaskCount">۰</strong><span class="quick-arrow">←</span>
         </button>
-        <button class="quick-access-card accent-cyan" data-go="schedule" type="button">
-          <span class="quick-icon">▣</span><span class="quick-copy"><b>برنامه هفته</b><small>کلاس‌ها و جلسه‌های هفتگی</small></span><strong id="shortcutScheduleCount">۰</strong><span class="quick-arrow">←</span>
-        </button>
         <button class="quick-access-card accent-blue" data-go="calendar" type="button">
           <span class="quick-icon">▦</span><span class="quick-copy"><b>تقویم شمسی</b><small>نمایش ددلاین‌ها در تقویم</small></span><strong>جلالی</strong><span class="quick-arrow">←</span>
-        </button>
-        <button class="quick-access-card accent-green" data-go="food" type="button">
-          <span class="quick-icon">🍽</span><span class="quick-copy"><b>غذا و رزرو</b><small>مقایسه منو و برنامه وعده‌ها</small></span><strong id="shortcutFoodCount">۰</strong><span class="quick-arrow">←</span>
-        </button>
-        <button class="quick-access-card accent-amber" data-go="courses" type="button">
-          <span class="quick-icon">▤</span><span class="quick-copy"><b>درس‌های من</b><small>مدیریت درس‌های ترم</small></span><strong id="shortcutCourseCount">۰</strong><span class="quick-arrow">←</span>
         </button>
         <button class="quick-access-card accent-green" data-go="files" type="button">
           <span class="quick-icon">▧</span><span class="quick-copy"><b>فایل‌ها و منابع</b><small>جزوه‌ها، ارائه‌ها و منابع</small></span><strong id="shortcutFileCount">۰</strong><span class="quick-arrow">←</span>
         </button>
         <button class="quick-access-card accent-rose" data-go="notes" type="button">
           <span class="quick-icon">✎</span><span class="quick-copy"><b>یادداشت و خلاصه‌ها</b><small>نکات کلاس و خلاصه درس</small></span><strong id="shortcutNoteCount">۰</strong><span class="quick-arrow">←</span>
-        </button>
-        <button class="quick-access-card accent-slate" data-go="notifications" type="button">
-          <span class="quick-icon">♧</span><span class="quick-copy"><b>اعلان‌ها</b><small>یادآورهای موعد تحویل</small></span><strong id="shortcutReminderCount">۰</strong><span class="quick-arrow">←</span>
         </button>
       </div>
 
@@ -120,20 +119,11 @@
       </div>
       <div class="ud-line"><span id="credit"></span><button class="text-btn" id="foodWindow" type="button">باز کردن تغذیه ↗</button></div>
       <p class="syncLine" id="foodSyncLine" role="status"></p>
-      <details class="dishBook panel" id="dishBook">
-        <summary>فهرست غذاها و نظرهای من <span id="dishCount"></span></summary>
-        <p>نظرها خصوصی‌اند. این فهرست شامل غذاهای منوهای قبلی هم می‌شود. برای رزرو به برنامهٔ هفتگی برو.</p>
-        <div class="ud-line"><input type="search" id="dishSearch" placeholder="جست‌وجو در نام غذا یا متن نظر" aria-label="جست‌وجو در غذاها">
-        <label><input id="myDishes" type="checkbox"> فقط غذاهای دارای نظر</label></div>
-        <div id="dishResults"></div>
-      </details>
-      <details class="panel dishBook"><summary>همگام‌سازی و یادآوری غذا</summary>
-        <label><input type="checkbox" id="syncAuto"> به‌روزرسانی خودکار منوی دو هفته، هر ۳۰ دقیقه</label>
-        <small>تا وقتی برنامه باز و اتصال دانشگاه فعال است. این کار رزرو نمی‌کند.</small>
-        <label><input type="checkbox" id="weeklyPing"> یادآوری هفتگی رزرو غذای هفتهٔ بعد</label>
-        <div class="ud-line"><label>روز <select id="pingDay"></select></label><label>ساعت تهران <select id="pingHour"></select></label></div>
-        <small>ساعت دلخواه توست و ارتباطی با مهلت رسمی دانشگاه ندارد. برای دریافت اعلان، برنامه را باز نگه دار.</small>
-        <button class="primary" data-save-options>ذخیره تنظیمات</button></details>
+      <div class="mealShortcuts" aria-label="دسترسی سریع غذا">
+        <button data-meal-link=".fx-panel">انتقال غذا</button>
+        <button data-meal-link="#fpAuto">رزرو خودکار</button>
+        <button data-meal-link=".fi-panel">پیشنهادها و هزینه‌ها</button>
+      </div>
       <p id="foodInfo" role="status"></p>
       <div class="panel ud-picker">
         <div id="foodWeekNavigation"></div>
@@ -151,6 +141,20 @@
       </section>
       <div id="foodRegistrationReport" aria-live="polite"></div>
       <details class="panel"><summary>وضعیت دریافت از رستوران‌ها</summary><div id="foodSyncStatus" class="food-sync-list"></div></details>
+      <details class="dishBook panel" id="dishBook">
+        <summary>فهرست غذاها و نظرهای من <span id="dishCount"></span></summary>
+        <p>نظرها خصوصی‌اند. این فهرست شامل غذاهای منوهای قبلی هم می‌شود. برای رزرو به برنامهٔ هفتگی برو.</p>
+        <div class="ud-line"><input type="search" id="dishSearch" placeholder="جست‌وجو در نام غذا یا متن نظر" aria-label="جست‌وجو در غذاها">
+        <label><input id="myDishes" type="checkbox"> فقط غذاهای دارای نظر</label></div>
+        <div id="dishResults"></div>
+      </details>
+      <details class="panel dishBook"><summary>همگام‌سازی و یادآوری غذا</summary>
+        <label><input type="checkbox" id="syncAuto"> به‌روزرسانی خودکار منوی دو هفته، هر ۳۰ دقیقه</label>
+        <small>تا وقتی برنامه باز و اتصال دانشگاه فعال است. این کار رزرو نمی‌کند.</small>
+        <label><input type="checkbox" id="weeklyPing"> یادآوری هفتگی رزرو غذای هفتهٔ بعد</label>
+        <div class="ud-line"><label>روز <select id="pingDay"></select></label><label>ساعت تهران <select id="pingHour"></select></label></div>
+        <small>ساعت دلخواه توست و ارتباطی با مهلت رسمی دانشگاه ندارد. برای دریافت اعلان، برنامه را باز نگه دار.</small>
+        <button class="primary" data-save-options>ذخیره تنظیمات</button></details>
       <dialog id="dishDialog" aria-labelledby="dishTitle">
         <div class="ud-line"><h3 id="dishTitle"></h3><button class="text-btn" id="closeDish">بستن</button></div>
         <small>فقط در حساب خودت دیده می‌شود. نظر به نام غذا وصل است و در تمام روزها و سلف‌ها همین‌جا می‌ماند.</small>
@@ -177,7 +181,8 @@
     <section id="page-notes" class="page"><div class="toolbar"><div><h2>یادداشت و خلاصه‌ها</h2><p>نکات کلاس، خلاصه درس و خلاصه ارائه‌ها را یک‌جا نگه دار.</p></div><button class="primary" id="addNote">＋ یادداشت جدید</button></div><div class="filter-row"><select id="noteKindFilter"><option value="all">همه یادداشت‌ها</option><option value="note">یادداشت شخصی</option><option value="lesson_summary">خلاصه درس</option><option value="presentation_summary">خلاصه ارائه</option></select><select id="noteCourseFilter"><option value="all">همه درس‌ها</option></select></div><div id="notesGrid" class="notes-grid"></div></section>
 
 
-    <section id="page-profile" class="page"><button id="replayGuide" class="secondary">نمایش دوبارهٔ راهنمای شروع</button><div class="toolbar"><div><h2>پروفایل من</h2><p>نام نمایشی و اطلاعات ورود به دانشگاه را مدیریت کن.</p></div></div><div class="panel profile-panel"><div class="profile-avatar">U</div><div class="profile-form"><label for="profileDisplayName">نام نمایشی</label><input id="profileDisplayName" maxlength="80" placeholder="نام دلخواه" autocomplete="given-name"><small>این نام در داشبورد شخصی تو نمایش داده می‌شود.</small><button class="primary" id="saveProfile" type="button">ذخیره پروفایل</button><small>MAIL_STATUS</small><div MAIL_VISIBILITY><button type="button" class="secondary" id="sendVerify">ارسال کد تأیید ایمیل</button><input id="verifyToken" dir="ltr" placeholder="کد ایمیل"><button class="primary" type="button" id="verifyNow">تأیید ایمیل</button></div>
+    <section id="page-profile" class="page">
+      <div class="accountLine"><bdi>EMAIL_TEXT</bdi><button class="secondary" id="themeSwitch">ظاهر روشن</button><button class="text-btn" id="logout">خروج</button></div><button id="replayGuide" class="secondary">نمایش دوبارهٔ راهنمای شروع</button><div class="toolbar"><div><h2>پروفایل من</h2><p>نام نمایشی و اطلاعات ورود به دانشگاه را مدیریت کن.</p></div></div><div class="panel profile-panel"><div class="profile-avatar">U</div><div class="profile-form"><label for="profileDisplayName">نام نمایشی</label><input id="profileDisplayName" maxlength="80" placeholder="نام دلخواه" autocomplete="given-name"><small>این نام در داشبورد شخصی تو نمایش داده می‌شود.</small><button class="primary" id="saveProfile" type="button">ذخیره پروفایل</button><small>MAIL_STATUS</small><div MAIL_VISIBILITY><button type="button" class="secondary" id="sendVerify">ارسال کد تأیید ایمیل</button><input id="verifyToken" dir="ltr" placeholder="کد ایمیل"><button class="primary" type="button" id="verifyNow">تأیید ایمیل</button></div>
 <button type="button" id="install" class="secondary">نصب روی دستگاه</button><small id="installHint" role="status"></small>
 <details class="offline-settings"><summary>خلاصه آفلاین روی این دستگاه</summary><p>اختیاری؛ برنامه هفتگی، نزدیک‌ترین تکالیف و انتخاب‌های غذای ۷ روز آینده با رمز جداگانه فقط روی همین مرورگر ذخیره می‌شوند. اعتبار ۲۴ ساعت؛ روی دستگاه مشترک فعال نکن. از رمز دانشگاه یا UniDesk استفاده نکن.</p><form id="offlineSaveForm"><label>رمز آفلاین (حداقل ۱۰ نویسه)<input id="offlinePin" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><label>تکرار رمز<input id="offlinePinConfirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><button type="submit" class="secondary">دریافت و ذخیره خلاصه رمزگذاری‌شده</button></form><p id="offlineSettingsStatus" role="status"></p><a id="openOffline" href="/static/offline.html" hidden>مشاهده خلاصه آفلاین</a><button type="button" id="removeOffline" class="secondary">حذف خلاصه از دستگاه</button></details>
 <div id="profileStatus" class="status"></div><button class="secondary" id="logoutAll" type="button">خروج از همهٔ دستگاه‌ها</button></div></div>      <div class="panel profile-panel">
@@ -273,8 +278,13 @@
 <div class="panel"><h3>حساب‌های کاربری</h3><form id="admFind"><input id="admQuery" type="search" placeholder="جست‌وجوی ایمیل" aria-label="جست‌وجوی ایمیل" maxlength="190"><button class="secondary">جست‌وجو</button></form>
 <div id="admMembers"></div><div class="ud-line"><button class="secondary" id="admPrev">قبلی</button><small id="admPage"></small><button class="secondary" id="admNext">بعدی</button></div></div>
 </section>
-<button type="button" id="mobileReview" hidden class="primary"></button><nav id="mobileNav" aria-label="منوی اصلی"><button class="nav active" data-page="home">خانه</button><button class="nav" data-page="food">غذا</button><button class="nav" data-page="tasks">تمرین‌ها</button><button class="nav" data-page="schedule">برنامه</button><button id="moreNav" aria-expanded="false" aria-controls="mobileMoreMenu">بیشتر</button></nav>
-<footer>UniDesk Web <span>نسخهٔ آزمایشی ۳.۳</span></footer>
+<button type="button" id="mobileReview" hidden class="primary"></button><nav id="mobileNav" aria-label="منوی اصلی"><button type="button" class="nav active" data-page="home" aria-label="خانه">خانه</button>
+<button type="button" class="nav" data-page="food" aria-label="غذا">غذا</button>
+<button type="button" class="nav" data-page="schedule" aria-label="برنامه">برنامه</button>
+<button type="button" class="nav" data-page="courses" aria-label="درس‌ها">درس‌ها</button>
+<button type="button" class="nav" data-page="chat" aria-label="گفتگو">گفتگو<i id="mobileChatBadge" class="nav-badge" hidden></i></button>
+</nav>
+<footer>UniDesk Web <span><bdi>UD_APP_VERSION</bdi></span></footer>
   </main>
 </div>
 
@@ -296,5 +306,5 @@
   <span id="waitTime" aria-live="off"></span>
 </dialog>
 <div id="toast" role="status" class="toast"></div>
-<script src="/static/app.js?v=3.6.0"></script>
-<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.3.0"></script><script src="/static/updates.js?v=3.10.0"></script><script src="/static/desktop.js?v=3.10.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.6.0"></script><script src="/static/push.js?v=3.6.0"></script></body></html>
+<script src="/static/app.js?v=3.11.0"></script>
+<script src="/static/manage.js?v=3.11.0"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.11.0"></script><script src="/static/updates.js?v=3.10.0"></script><script src="/static/desktop.js?v=3.10.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.11.0"></script><script src="/static/push.js?v=3.6.0"></script></body></html>

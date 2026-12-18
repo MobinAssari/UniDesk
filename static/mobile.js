@@ -4,10 +4,6 @@
  let failed=false;
  function network(){const offline=navigator.onLine===false;status.hidden=!offline&&!failed;status.textContent=offline?'آفلاین هستی؛ اطلاعات ممکن است قدیمی باشد. هیچ تغییر یا رزروی ارسال نمی‌شود.':'ارتباط با سرور ناموفق بود؛ نتیجه عملیات را بررسی کن و دوباره ارسال نکن.';document.body.classList.toggle('ud-offline',offline)}
  window.addEventListener('offline',network);window.addEventListener('online',()=>{failed=false;network()});document.addEventListener('ud-network-failure',()=>{failed=true;network()});document.addEventListener('ud-network-ok',()=>{failed=false;network()});network();
- const more=id('moreNav'),sidebar=document.querySelector('.sidebar');
- function closeMore(){if(document.body.classList.contains('moreOpen'))more.click()}
- document.addEventListener('ud-page',()=>{closeMore();if(matchMedia('(max-width:760px)').matches)window.scrollTo({top:0,behavior:'instant'})});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('moreOpen')){closeMore();more.focus()}});
  // A fixed mobile shortcut leads to the existing review dialog, never to a write action.
  const review=id('review'),shortcut=id('mobileReview');
  function updateReview(){shortcut.disabled=review.disabled;shortcut.hidden=!id('page-food').classList.contains('active')||review.disabled;shortcut.textContent='مرور و ثبت · '+id('totals').textContent;}

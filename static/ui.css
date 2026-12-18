@@ -85,3 +85,28 @@ dialog::backdrop,#page-food dialog::backdrop{background:#050e20aa;backdrop-filte
 #updates #releaseHistory{max-height:22rem;overflow:auto;padding-inline:4px;scrollbar-width:thin;margin-top:12px}
 #updates #releaseNext>strong{display:block;margin:12px 0}
 #updates #downloadUpdate{text-decoration:none;display:inline-flex;justify-content:center;align-items:center;text-align:center;border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--ink)}
+
+/* Common navigation on desktop and phones */
+.sectionLinks,.accountLine,.mealShortcuts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.sectionLinks{padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:16px;width:fit-content;max-width:100%}
+.sectionLinks button,.mealShortcuts button{background:transparent;color:var(--ink);border:0;padding:7px 16px;min-height:44px;font-weight:600;border-radius:12px}
+.sectionLinks button:hover,.mealShortcuts button:hover{background:var(--tint)}
+.sectionLinks .active,.top-actions .active,.mealShortcuts button{background:var(--tint);color:var(--signal)}
+.accountLine bdi{margin-inline-end:auto;overflow-wrap:anywhere}
+#page-food details{scroll-margin-block-start:18px}
+#mobileNav button{position:relative}
+#mobileChatBadge{position:absolute;top:0;right:5%;font-style:normal;padding:1px 5px}
+@media(max-width:760px){
+ .sectionLinks{width:100%}
+ .sectionLinks button{flex:1 0 auto;padding-inline:8px;font-size:13px}
+ .mealShortcuts button{font-size:12px;padding-inline:9px}
+ .main .topbar{height:auto;min-height:62px;margin-bottom:12px}
+ .main .topbar .top-actions{width:auto;flex-wrap:wrap}
+ .main .topbar h1{font-size:17px}
+ .main .topbar #quickAdd{display:none}
+}
+@media(max-width:760px){
+ #page-food #fpAuto div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #page-food #fpAuto select{max-width:100%;min-width:0}
+ #page-food .fp-panel,#page-food .fx-panel,#page-food .fi-panel{min-width:0;overflow-wrap:anywhere}
+}

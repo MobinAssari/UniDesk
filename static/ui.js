@@ -89,13 +89,31 @@
    path.setAttribute('d',icons[button.dataset.page||'more']);icon.append(path);
    button.querySelector('span')?.remove();button.prepend(icon);
  });
+ const groups={tasks:'schedule',calendar:'schedule',files:'courses',notes:'courses',admin:'profile',settings:'profile'};
  function current(page){
-   document.querySelectorAll('.nav[data-page]').forEach(b=>b.dataset.page===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-   id('moreNav').classList.toggle('active',!['home','tasks','food','schedule'].includes(page));
+   const parent=groups[page]||page;
+   document.querySelectorAll('[data-section]').forEach(n=>n.hidden=n.dataset.section!==parent);
+   document.querySelectorAll('.nav[data-page],.sectionLinks button,.top-actions [data-go]').forEach(b=>{
+     const selected=b.dataset.page===parent||b.dataset.go===(b.closest('.sectionLinks')?page:parent);
+     b.classList.toggle('active',selected);
+     if(selected)b.setAttribute('aria-current',(b.dataset.page||b.dataset.go)===page?'page':'location');
+     else b.removeAttribute('aria-current');
+   });
  }
  current('home');
- document.addEventListener('ud-page',e=>current(e.detail));
- document.addEventListener('click',e=>{
-   if(document.body.classList.contains('moreOpen')&&!e.target.closest('.sidebar,#mobileNav'))id('moreNav').click();
+ document.addEventListener('ud-page',e=>{current(e.detail);window.scrollTo(0,0)});
+ document.querySelectorAll('[data-meal-link]').forEach(b=>b.onclick=()=>{
+   const target=document.querySelector('#page-food '+b.dataset.mealLink);
+   if(!target)return;
+   target.open=true;
+   target.querySelector('summary')?.focus({preventScroll:true});
+   target.scrollIntoView({block:'start'});
+ });
+ document.addEventListener('DOMContentLoaded',()=>{
+   const from=id('chatBadge'),to=id('mobileChatBadge');
+   if(!from||!to)return;
+   const sync=()=>{to.hidden=from.hidden;to.textContent=from.textContent};
+   new MutationObserver(sync).observe(from,{childList:true,attributes:true,characterData:true,subtree:true});
+   sync();
  });
 })();

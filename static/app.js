@@ -1,11 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const state = {courses:[],tasks:[],materials:[],resources:[],notes:[],schedule:[],events:[],reminders:[],foodItems:[],foodSelections:[],foodSyncs:[],foodWeeks:[],foodWeekOffset:0,foodLoadError:'',foodVisibleVenues:['polyfood','toranj','naser','clean_food'],foodPrefsError:'',profileName:'',reminderOffsets:[7,3,1,0],selectedFiles:[],editingNote:null,calendarAnchor:new Date(),calendarSelectedKey:null,scheduleMode:'day'};
-const pages = {chat:'گفتگوی کلاس‌ها',admin:"مدیریت سامانه",home:'داشبورد',tasks:'تمرین‌ها و ددلاین‌ها',calendar:'تقویم شمسی',food:'غذا و رزرو',schedule:'برنامه هفته',notifications:'اعلان‌ها',courses:'درس‌های من',files:'فایل‌ها و منابع',notes:'یادداشت و خلاصه‌ها',profile:'پروفایل من',settings:'اتصال‌ها و تنظیمات'};
+const pages = {chat:'گفتگوی کلاس‌ها',admin:"مدیریت سامانه",home:'خانه',tasks:'تمرین‌ها و ددلاین‌ها',calendar:'تقویم شمسی',food:'غذا و رزرو',schedule:'برنامه هفته',notifications:'اعلان‌ها',courses:'درس‌های من',files:'فایل‌ها و منابع',notes:'یادداشت و خلاصه‌ها',profile:'پروفایل من',settings:'اتصال‌ها و تنظیمات'};
 const fa = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(url, options={}) { if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Error('آفلاین هستی؛ هیچ درخواستی ارسال نشد.');let r;try{r=await fetch(url,{...options,cache:'no-store',headers:{'X-UD-Page':document.querySelector('meta[name=ud-page]').content,...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(options.headers||{})}})}catch(error){document.dispatchEvent(new CustomEvent('ud-network-failure'));throw Error('ارتباط قطع شد؛ اگر عملیاتی در حال ثبت بود، نتیجه را پس از اتصال بررسی کن.')}if(r.ok)document.dispatchEvent(new CustomEvent('ud-network-ok')); if(r.status===401 || r.headers.get('x-session-ended')){window.UDOffline?.clear();location.replace('/');throw Error('نشست پایان یافت')}const raw=await r.text(); let data={}; try{data=raw?JSON.parse(raw):{}}catch{} if(!r.ok) throw new Error(data.detail||raw.slice(0,240)||`خطای سرور ${r.status}`); return data; }
 function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
-function showPage(name){document.dispatchEvent(new CustomEvent('ud-page',{detail:name}));if(name!=='profile')$('autSecret').value='';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));$('pageTitle').textContent=pages[name];$('quickAdd').style.display=['home','food','admin'].includes(name)?'none':'inline-flex';if(name==='home')renderHome();if(name==='tasks')renderTasks();if(name==='calendar')renderCalendar();if(name==='food')renderFood();if(name==='schedule')renderSchedule();if(name==='notifications')renderNotifications();if(name==='courses')renderCourses();if(name==='files')renderMaterials();if(name==='notes')renderNotes();if(name==='profile')renderProfile();}
+function showPage(name){document.dispatchEvent(new CustomEvent('ud-page',{detail:name}));if(name!=='profile')$('autSecret').value='';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));$('pageTitle').textContent=pages[name];$('quickAdd').hidden=!['schedule','calendar'].includes(name);if(name==='home')renderHome();if(name==='tasks')renderTasks();if(name==='calendar')renderCalendar();if(name==='food')renderFood();if(name==='schedule')renderSchedule();if(name==='notifications')renderNotifications();if(name==='courses')renderCourses();if(name==='files')renderMaterials();if(name==='notes')renderNotes();if(name==='profile')renderProfile();}
 document.querySelectorAll('.nav[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 function courseOptions(selectId,includeAll=false){const s=$(selectId);if(!s)return;const first=includeAll?'<option value="all">همه درس‌ها</option>':'<option value="">بدون درس مشخص</option>';const old=s.value;s.innerHTML=first+state.courses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if([...s.options].some(o=>o.value===old))s.value=old;}
@@ -508,17 +508,12 @@ $('review').onclick=()=>working('بررسی انتخاب‌ها…',async()=>{
 });
 
 function renderHome(){
-  $('shortcutFoodCount').textContent=fa(state.foodSelections.filter(x=>inWeek(x,foodWeekRange(0))).length);
   const openTasks=state.tasks.filter(x=>x.status!=='done').sort((a,b)=>{
     if(!a.due_at&&!b.due_at)return 0;if(!a.due_at)return 1;if(!b.due_at)return -1;return new Date(a.due_at)-new Date(b.due_at);
   });
-  const todaySessions=state.schedule.filter(x=>x.day_of_week===weekdayIndex()).length+eventsForDate(new Date()).length;
   $('shortcutTaskCount').textContent=fa(openTasks.length);
-  $('shortcutScheduleCount').textContent=fa(todaySessions);
-  $('shortcutCourseCount').textContent=fa(state.courses.length);
   $('shortcutFileCount').textContent=fa(state.materials.length+state.resources.length);
   $('shortcutNoteCount').textContent=fa(state.notes.length);
-  $('shortcutReminderCount').textContent=fa(state.reminders.filter(x=>!x.read_at).length);
   $('dashboardDate').textContent=new Intl.DateTimeFormat('fa-IR',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
   if($('dashboardGreeting'))$('dashboardGreeting').textContent=state.profileName?`سلام، ${state.profileName}`:'سلام، امروز چه خبر؟';
   const upcoming=openTasks.slice(0,5);
