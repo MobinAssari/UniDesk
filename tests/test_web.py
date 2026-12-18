@@ -127,8 +127,10 @@ class Web(unittest.TestCase):
         with storage.control() as c:
             uid=c.execute('SELECT uid FROM users WHERE login=?',('one@example.org',)).fetchone()['uid']
             management.state_update(c,uid,'admin_flag',1)
-        self.assertIn('data-page="admin" hidden',b.get('/').text)
-        self.assertNotIn('data-page="admin" hidden',a.get('/').text)
+        for client,hidden in [(b,True),(a,False)]:
+            buttons=re.findall(r'<button\b[^>]*data-go="admin"[^>]*>',client.get('/').text)
+            self.assertEqual(len(buttons),1)
+            self.assertEqual(bool(re.search(r'\bhidden\b',buttons[0])),hidden)
         summary=a.get(paths[0]).json()
         self.assertEqual(summary['counts']['daily'],2)
         members=a.get(paths[1]+'?q=two').json()['items']

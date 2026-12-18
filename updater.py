@@ -1,4 +1,5 @@
 """Desktop updates only. Never accept a repository, path or URL from a client."""
+import http.client
 import hashlib
 import io
 import json
@@ -51,14 +52,36 @@ def download():
     class Strict(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args):
             raise UpdateError('آدرس دانلود تغییر کرده است.')
-    with urllib.request.build_opener(Strict()).open(ARCHIVE, timeout=30) as response:
-        payload = response.read(LIMIT+1)
+    opener = urllib.request.build_opener(Strict())
+    for attempt in range(2):
+        try:
+            with opener.open(ARCHIVE, timeout=30) as response:
+                payload = response.read(LIMIT+1)
+            break
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code not in (502,503,504) or attempt:
+                raise UpdateError(f'دانلود از گیت‌هاب انجام نشد (HTTP {error.code}). دوباره نسخه را بررسی کن.') from None
+        except (TimeoutError, http.client.IncompleteRead, ConnectionResetError):
+            if attempt:
+                raise UpdateError('دانلود کامل نشد. اتصال را بررسی کن و دوباره تلاش کن.') from None
+        except urllib.error.URLError:
+            raise UpdateError('ارتباط با گیت‌هاب برقرار نشد. اتصال را بررسی کن.') from None
     if len(payload)>LIMIT:
         raise UpdateError('بسته بیش از حد بزرگ است.')
     return payload
 
 
 def validate(root, payload, expected):
+    if len(payload)>LIMIT:
+        raise UpdateError('بسته بیش از حد بزرگ است.')
+    try:
+        return _validate(root, payload, expected)
+    except (zipfile.BadZipFile, KeyError, ValueError, SyntaxError, TypeError):
+        raise UpdateError('بسته یا اطلاعات نصب ناقص است. دوباره نسخه را بررسی کن.') from None
+
+
+def _validate(root, payload, expected):
     old = json.loads((root / MANIFEST).read_bytes())
     if not all(allowed(n) for n in old) or inventory(root) != old:
         raise UpdateError('فایل‌های نصب فعلی تغییر کرده‌اند. از نصب دستی استفاده کن.')
@@ -81,11 +104,15 @@ def validate(root, payload, expected):
             if read(name).replace(b'\r\n',b'\n')!=(root/name).read_bytes().replace(b'\r\n',b'\n'):
                 raise UpdateError('پیش‌نیازهای اجرا تغییر کرده‌اند. نصب دستی لازم است.')
         data = {n:read(n) for n in new}
-        if data[VERSION].decode().strip()!=expected or any(digest(data[n])!=h for n,h in new.items()):
+        if data[VERSION].decode().strip()!=expected:
+            raise UpdateError('نسخهٔ دانلودشده با انتخابت متفاوت است. دوباره نسخه را بررسی کن.')
+        if any(digest(data[n])!=h for n,h in new.items()):
             raise UpdateError('فایل‌ها با نسخهٔ انتخابی تطابق ندارند. دوباره بررسی کن.')
         data[MANIFEST]=manifest
         for n,b in data.items():
             dest=root/n
+            if root != dest.parent and not dest.parent.is_dir():
+                raise UpdateError("ساختار پوشه‌ها تغییر کرده است. نصب دستی لازم است.")
             if dest.resolve()!=dest or (n not in old and n!=MANIFEST and dest.exists()):
                 raise UpdateError('مسیر نصب تداخل دارد.')
             if n.endswith('.py'):
@@ -138,6 +165,8 @@ def apply(root, changes):
     try:
         for name,content in changes.items():
             write(root/name,content)
+        if MANIFEST in changes and inventory(root)!=json.loads(changes[MANIFEST]):
+            raise UpdateError('فایل‌های نصب‌شده با فهرست نسخه مطابقت ندارند.')
         smoke(root)
     except BaseException:
         restore(root,backup)

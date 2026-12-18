@@ -12,3 +12,7 @@ class Releases(unittest.TestCase):
         for row in rows:
             self.assertTrue(3<=len(row)<=10)
             self.assertTrue(all(isinstance(x,str) and x.strip() and len(x)<=600 for x in row))
+
+    def test_release_manifest(self):
+        root=Path(__file__).resolve().parents[1]
+        self.assertEqual(updater.inventory(root),json.loads((root/updater.MANIFEST).read_bytes()))
