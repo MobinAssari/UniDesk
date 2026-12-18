@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#101b2c">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/ud192.png">
-<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.0.0"><link rel="stylesheet" href="/static/chat.css?v=3"><link rel="stylesheet" href="/static/food-plus.css?v=3.5.0"><link rel="stylesheet" href="/static/mobile.css?v=3.6.0"></head>
+<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.10.0"><link rel="stylesheet" href="/static/chat.css?v=3"><link rel="stylesheet" href="/static/food-plus.css?v=3.5.0"><link rel="stylesheet" href="/static/mobile.css?v=3.6.0"></head>
 <body>
 <div class="app-shell">
   <aside class="sidebar" id="mobileMoreMenu">
@@ -205,13 +205,17 @@
         <div class="panel settings-panel"><h3>اتصال دانشگاه امیرکبیر</h3><p>برای اتصال به دانشگاه ابتدا وارد پروفایل شو. برای دریافت غذا به صفحهٔ غذا برو.</p><div class="ud-line"><button class="primary" id="syncCourses">دریافت درس‌ها و تکالیف</button></div><p id="uniStatus" role="status"></p><p id="onlineStatus" role="status"></p><button class="secondary" id="guidedCourses" hidden>دریافت با ورود در پنجرهٔ مودل</button></div>
         <section class="panel settings-panel" id="updates" aria-labelledby="updatesTitle">
           <h3 id="updatesTitle">به‌روزرسانی یونی‌دسک</h3>
-          <p>نسخهٔ در حال اجرا <bdi id="currentVersion" dir="ltr">UD_APP_VERSION</bdi></p>
-          <div class="updateActions">
-            <button type="button" class="secondary" id="checkUpdate">بررسی نسخهٔ جدید</button>
-            <button type="button" class="primary" id="installDesktopUpdate" data-mode="UD_DESKTOP_MODE" hidden>نصب و اجرای دوباره</button>
-            <a class="primary" id="downloadUpdate" href="https://github.com/MobinAssari/UniDesk/archive/refs/heads/main.zip" rel="noopener noreferrer" target="_blank">دانلود آخرین نسخه از گیت‌هاب</a>
-          </div>
+          <p class="releaseVersion">نسخهٔ در حال اجرا <bdi id="currentVersion" dir="ltr">UD_APP_VERSION</bdi></p>
+          <div hidden id="releaseData">UD_RELEASES</div>
+          <div id="releaseCurrent" class="releaseBox"></div>
+          <details id="releaseArchive"><summary>تاریخچهٔ نسخه‌ها</summary><div id="releaseHistory"></div></details>
+          <div class="updateActions"><button type="button" class="secondary" id="checkUpdate">بررسی نسخهٔ جدید</button></div>
           <p role="status" id="updateStatus" aria-live="polite"></p>
+          <div id="releaseNext" aria-live="polite"></div>
+          <div class="updateActions">
+            <button type="button" class="primary" id="installDesktopUpdate" data-mode="UD_DESKTOP_MODE" hidden>نصب و اجرای دوباره</button>
+            <a class="secondary" id="downloadUpdate" href="https://github.com/MobinAssari/UniDesk/archive/refs/heads/main.zip" rel="noopener noreferrer" target="_blank">دانلود فایل ZIP از گیت‌هاب</a>
+          </div>
           <p id="installReason" aria-live="polite">وضعیت نصب خودکار مشخص نشد. صفحه را تازه کن یا راهنمای نصب دستی را ببین.</p>
           <p>فایل ZIP شامل آخرین کد شاخهٔ <bdi>main</bdi> است. دانلود، برنامه را نصب نمی‌کند و تغییری در سرور نمی‌دهد.</p>
           <details><summary>راهنمای نصب دستی</summary>
@@ -286,4 +290,4 @@
 </dialog>
 <div id="toast" role="status" class="toast"></div>
 <script src="/static/app.js?v=3.6.0"></script>
-<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.3.0"></script><script src="/static/updates.js?v=3.9.1"></script><script src="/static/desktop.js?v=3.9.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.6.0"></script><script src="/static/push.js?v=3.6.0"></script></body></html>
+<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.3.0"></script><script src="/static/updates.js?v=3.10.0"></script><script src="/static/desktop.js?v=3.9.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.6.0"></script><script src="/static/push.js?v=3.6.0"></script></body></html>

@@ -144,7 +144,7 @@ def install(app):
         socket_origin = ("wss://" + urlsplit(origin).netloc if remote else
                          "ws://" + host if re.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?", host) else "")
         response.headers.update({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
-            "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; connect-src 'self' " + socket_origin + " https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
+            "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; connect-src 'self' " + socket_origin + " https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/version.txt https://raw.githubusercontent.com/MobinAssari/UniDesk/main/static/releases.json; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
         return response
 
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=[urlsplit(origin).hostname] if remote else ["127.0.0.1","localhost","[::1]"])

@@ -246,6 +246,11 @@ def home(request: Request):
     page=(BASE_DIR/"dashboard.html").read_text(encoding="utf-8")
     mode = "hosted" if auth.remote or storage.URL else getattr(app.state, "desktop_mode", "direct")
     page = page.replace("UD_DESKTOP_MODE", mode)
+    try:
+        notes = (BASE_DIR/"static/releases.json").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        notes = "[]"
+    page = page.replace("UD_RELEASES",html.escape(notes))
     theme = "light" if get_setting("ui_theme") == "light" else "dark"
     guide = get_setting("ui_guide") or ("closed" if get_setting("profile_name") or get_setting("linked_aut") else "open")
     page = page.replace("UD_THEME", theme).replace("GUIDE_VISIBILITY", "hidden" if guide == "closed" else "")

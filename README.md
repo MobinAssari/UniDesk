@@ -1,3 +1,5 @@
+> 3.10.0-beta · [تاریخچهٔ تغییرات](CHANGELOG.md) · در تنظیمات، بخش به‌روزرسانی را باز کن تا تغییرات نسخهٔ فعلی و نسخه‌های قبلی را ببینی.
+
 > 3.9.0-beta — Chat change signals now share a fixed 120 ms refresh window.
 
 > Version 3.8.0-beta: authenticated WebSocket chat signals, HTTP fallback, reconnect and bounded connections. See `CHAT_FA.md`.
