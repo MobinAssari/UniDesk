@@ -216,6 +216,14 @@
             <button type="button" class="primary" id="installDesktopUpdate" data-mode="UD_DESKTOP_MODE" hidden>نصب و اجرای دوباره</button>
             <a class="secondary" id="downloadUpdate" href="https://github.com/MobinAssari/UniDesk/archive/refs/heads/main.zip" rel="noopener noreferrer" target="_blank">دانلود فایل ZIP از گیت‌هاب</a>
           </div>
+          <div class="releaseBox" id="installConfirm" hidden>
+            <strong id="installQuestion"></strong>
+            <p>کارت را ذخیره کن و مطمئن شو رزروی در حال ثبت نیست. برنامه پشتیبان می‌گیرد و دوباره اجرا می‌شود. اتصال موقت دانشگاه قطع خواهد شد.</p>
+            <div class="updateActions">
+              <button type="button" class="primary" id="installAccept">تأیید و نصب</button>
+              <button type="button" class="secondary" id="installCancel">انصراف</button>
+            </div>
+          </div>
           <p id="installReason" aria-live="polite">وضعیت نصب خودکار مشخص نشد. صفحه را تازه کن یا راهنمای نصب دستی را ببین.</p>
           <p>فایل ZIP شامل آخرین کد شاخهٔ <bdi>main</bdi> است. دانلود، برنامه را نصب نمی‌کند و تغییری در سرور نمی‌دهد.</p>
           <details><summary>راهنمای نصب دستی</summary>
@@ -281,7 +289,6 @@
 <dialog id="noteDialog"><form method="dialog" id="noteForm"><div class="dialog-head"><h3 id="noteDialogTitle">یادداشت جدید</h3><button class="x" value="cancel">×</button></div><label>عنوان<input id="noteTitle" required></label><label>نوع<select id="noteKind"><option value="note">یادداشت شخصی</option><option value="lesson_summary">خلاصه درس</option><option value="presentation_summary">خلاصه ارائه</option></select></label><label>درس<select id="noteCourse"><option value="">بدون درس مشخص</option></select></label><label>متن<textarea id="noteContent" rows="10" placeholder="اینجا بنویس..."></textarea></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveNote" value="default">ذخیره</button></div></form></dialog>
 <dialog id="uploadDialog"><form method="dialog" id="uploadForm"><div class="dialog-head"><h3>افزودن فایل</h3><button class="x" value="cancel">×</button></div><div id="selectedFiles" class="selected-files"></div><label>عنوان فایل<input id="materialTitle" placeholder="اختیاری؛ نام فایل به‌صورت پیش‌فرض"></label><label>نوع فایل<select id="materialKind"><option value="other">سایر</option><option value="assignment">تمرین</option><option value="lecture">جزوه و منبع</option><option value="presentation">ارائه</option></select></label><label>درس<select id="materialCourse"><option value="">بدون درس مشخص</option></select></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveUpload" value="default">آپلود فایل‌ها</button></div></form></dialog>
 <dialog id="messageMenu"><button id="closeMessageMenu" class="secondary">بستن</button><div id="menuItems"></div></dialog>
-<dialog id="updateWait" aria-labelledby="updateProgress"><div class="wait-ring"></div><strong id="updateProgress" role="status"></strong><p>لطفاً برنامه را نبند.</p></dialog>
 <dialog id="foodWait" dir="rtl" aria-labelledby="waitTitle" aria-describedby="waitHelp">
   <div class="wait-ring" aria-hidden="true"></div>
   <strong id="waitTitle" role="status"></strong>
@@ -290,4 +297,4 @@
 </dialog>
 <div id="toast" role="status" class="toast"></div>
 <script src="/static/app.js?v=3.6.0"></script>
-<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.3.0"></script><script src="/static/updates.js?v=3.10.0"></script><script src="/static/desktop.js?v=3.9.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.6.0"></script><script src="/static/push.js?v=3.6.0"></script></body></html>
+<script src="/static/manage.js"></script><script src="/static/dishes.js"></script><script src="/static/ui.js?v=3.3.0"></script><script src="/static/updates.js?v=3.10.0"></script><script src="/static/desktop.js?v=3.10.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.6.0"></script><script src="/static/push.js?v=3.6.0"></script></body></html>
