@@ -8,7 +8,7 @@ class Desktop(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root=Path(tmp.name)
+        self.root=Path(tmp.name).resolve()
         for folder in ('web-data','static'):
             (self.root/folder).mkdir()
         for name in ('main.py','run_windows.bat','run_mac_linux.sh','requirements.txt'):

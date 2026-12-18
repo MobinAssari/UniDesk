@@ -10,6 +10,10 @@ from fastapi.testclient import TestClient
 
 class APITest(unittest.TestCase):
     def setUp(self):
+        # Notification persistence is covered separately with a real test account.
+        events=patch.dict(sys.modules,{'notifications':unittest.mock.Mock(spec=['safe','track','auto'])})
+        events.start()
+        self.addCleanup(events.stop)
         self.conn=sqlite3.connect(':memory:',check_same_thread=False);self.conn.row_factory=sqlite3.Row
         self.conn.execute('PRAGMA foreign_keys=ON');self.conn.execute('CREATE TABLE users(uid TEXT PRIMARY KEY)');self.conn.executemany('INSERT INTO users VALUES(?)',[('u1',),('u2',)])
         self.conn.execute('''CREATE TABLE food_selections(service_date TEXT,meal_type TEXT,item_ref TEXT,restaurant_key TEXT,restaurant_name TEXT,meal_site TEXT,food_name TEXT,price_value INTEGER,status TEXT,is_official_reserved INTEGER,updated_at TEXT,PRIMARY KEY(service_date,meal_type))''');self.conn.commit()
