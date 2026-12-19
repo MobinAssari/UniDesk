@@ -130,7 +130,7 @@ async function background(force=false){
     nextTry=Date.now()+Math.max(60,data.retry_after||1800)*1000;
     if(!data.skipped){
       if(data.credit_rial!=null)$('credit').textContent='اعتبار هنگام دریافت · '+fa(data.credit_rial/10)+' تومان';
-      line(data.venues_with_errors?'بعضی سلف‌ها به‌روز نشدند.':'منو به‌روز شد · '+fmt(Date.now()));
+      line(data.partial?'بعضی سلف‌ها به‌روز نشدند.':'منو به‌روز شد · '+fmt(Date.now()));
     }else line('');
     await loadFoodData();await refreshBook();
     renderHomeFood();renderFocus();if(!foodBusy&&!document.querySelector('dialog[open]'))renderFood();

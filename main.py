@@ -8,6 +8,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import university_sync
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -238,7 +239,11 @@ def save_experience(payload: ExperienceIn):
 
 @app.get("/api/experience/sync")
 def sync_times():
-    return {key: get_setting("last_sync_" + key) for key in ("food", "courses")}
+    stamps = {key: get_setting("last_sync_" + key) for key in ("food", "courses")}
+    for key in ("food","courses"):
+        if stamps[key] and get_setting("sync_partial_"+key)=="1":
+            stamps[key+"_partial"]=True
+    return stamps
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -1424,17 +1429,17 @@ def sync_aut_moodle(guided:bool=False):
         return _sync_courses(guided)
 
 def _sync_courses(guided=False):
-    data = university.run(lambda: university.read(university.MOODLE, guided=guided), courses=True)
-    if not data.get("courses") or data.get("platform") != "aut_moodle":
-        raise HTTPException(422, "درسی پیدا نشد. ورود به Moodle و نمایش درس‌ها را بررسی کن.")
-    result = _save_browser(BrowserImportIn(**data))
+    snapshot, complete, incomplete = university_sync.courses(BrowserImportIn, guided)
+    result = _save_browser(snapshot)
     if not auth.remote and not storage.URL:
-        classroom.local_sync(data["courses"], complete=bool(data.get("enrollment_complete")))
-    if not data.get("enrollment_complete"):
+        classroom.local_sync(snapshot.courses, complete=complete)
+    result["partial"] = not complete or incomplete
+    set_setting("sync_partial_courses", "1" if result["partial"] else "0")
+    if not complete:
         result["message"] += " فهرست از صفحهٔ مودل خوانده شد و ممکن است کامل نباشد."
     set_setting("last_sync_courses", str(int(time.time())))
     notifications.safe(notifications.moodle,result)
-    if data.get("incomplete"):
+    if incomplete:
         result["message"] += " بعضی درس‌ها یا جزئیات تکالیف کامل دریافت نشدند."
     return result
 
@@ -1453,13 +1458,15 @@ def sync_food(auto:bool=False):
 def _refresh_menu():
     with observe("menu"):
         set_setting("menu_attempt_v22",str(int(time.time())))
-        data = university.run(lambda: university.read(university.FOOD))
-        if not data.get("week_ranges") or not data.get("items"):
-            raise HTTPException(422, "منوی معتبری دریافت نشد. گروه و رستوران را در پنجره تغذیه بررسی کن.")
-        menu = FoodMenuImportIn(**data)
+        menu, credit = university_sync.menu(FoodMenuImportIn, FOOD_RESTAURANT_IDS)
         result = _save_menu(menu)
-        if isinstance(data.get("credit_rial"),int):
-            result["credit_rial"] = data["credit_rial"]
+        if type(credit) is int:
+            result["credit_rial"] = credit
+        loaded_weeks = {(r["restaurant_key"],r["week_key"]) for r in result["fresh_ranges"]}
+        result["partial"] = bool(menu.venue_errors) or any(
+            (v,w) not in loaded_weeks for v in set(menu.accessible_venues+menu.venues_checked)
+            for w in ("current","next"))
+        set_setting("sync_partial_food", "1" if result["partial"] else "0")
         loaded = {(x.get("restaurant_key"),x.get("service_date"),x.get("reservation_id")) for x in menu.items}
         refs = [x["source_ref"] for x in get_food_menu()["items"]
                 if (x["restaurant_key"],x["service_date"],x["reservation_id"]) in loaded]

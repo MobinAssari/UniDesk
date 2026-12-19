@@ -65,7 +65,7 @@
      const data=await api('/api/experience/sync');
      for(const [key,label,target] of [['food','منو','stampFood'],['courses','درس‌ها','stampCourses']]){
        const date=data[key]&&new Date(Number(data[key])*1000).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-       id(target).textContent=date?'آخرین دریافت '+label+' · '+date:'دریافت '+label;
+       id(target).textContent=date?(data[key+'_partial']?'دریافت ناقص ':'آخرین دریافت ')+label+' · '+date:'دریافت '+label;
      }
    }catch{ id('stampFood').textContent='زمان دریافت نامشخص · غذا';id('stampCourses').textContent='زمان دریافت نامشخص · درس‌ها' }
  };

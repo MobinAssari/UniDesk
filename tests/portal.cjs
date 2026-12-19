@@ -40,6 +40,15 @@ global.DOMParser=class {
   assert.equal(calls,12);assert.equal(max,3);assert.equal(full.items.length,12);
   assert.equal(posts,0);console.log('Menu: 6 venues, 12 reads, peak 3, no bookings');
   fields['#Restaurant'].options=old;
+  let reads=0;
+  global.fetch=async (u,o)=>++reads===1?{ok:false,status:503}:original(u,o);
+  assert.equal((await portal(null)).items.length,2);
+  assert.equal(reads,3);assert.equal(posts,0);
+  reads=0;
+  global.fetch=async (u,o)=>{reads++;return u.includes('Next')?{ok:false,status:403}:original(u,o)};
+  const partial=await portal(null);
+  assert.equal(reads,2);assert.equal(partial.items.length,1);
+  assert.equal(partial.venue_errors[0].week_key,'next');assert.equal(posts,0);
   global.fetch=original;
   const data=await portal(null);
   assert.equal(data.items.length,2);

@@ -420,7 +420,7 @@ $('foodRefresh').onclick=()=>working('در حال دریافت منوی دو ه�
   $('credit').textContent=data.credit_rial!=null?'اعتبار هنگام دریافت · '+fa(data.credit_rial/10)+' تومان':'';
   const hasOptions=offset=>state.foodItems.some(x=>inWeek(x,foodWeekRange(offset))&&state.foodVisibleVenues.includes(x.restaurant_key)&&!unavailable(x));
   if(!hasOptions(state.foodWeekOffset)&&hasOptions(1-state.foodWeekOffset))state.foodWeekOffset=1-state.foodWeekOffset;
-  return data.message+(data.venues_with_errors?' بعضی منوها به‌روز نشدند. بخش وضعیت را بررسی کن.':'');
+  return data.message+(data.partial?' دریافت ناقص بود. بازه‌های قبلی را در بخش وضعیت بررسی کن.':'');
 });
 $('foodComparison').onclick=e=>{
   const b=e.target.closest('button[data-ref]');if(!b||b.disabled)return;

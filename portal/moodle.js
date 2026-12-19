@@ -140,7 +140,7 @@
 
     if (isDashboard) {
       enrollment.courses.forEach(addCourse);
-      result.enrollment_complete = enrollment.complete;
+      result.enrollment_complete = enrollment.complete === true && courses.length === enrollment.courses.length;
     } else if (isCourse) {
       const id = courseIdFromBody();
       const name = clean(document.querySelector('#page-header h1, h1')?.innerText || pageTitle, 180);

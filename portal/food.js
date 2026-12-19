@@ -225,25 +225,35 @@
     for(const week of endpoints){
       try{
         const body=new URLSearchParams({personGroupId:String(personGroup.value),restId:vendor.id,isKiosk:'false'});
-        const response=await fetch(new URL(week.path,location.origin).href,{
+        const readMenu=()=>fetch(new URL(week.path,location.origin).href,{
           method:'POST',credentials:'include',redirect:'follow',
           headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},
           signal:AbortSignal.timeout(15000), body:body.toString()
         });
+        // A single retry for transient failures on the read-only menu endpoints.
+        let response;
+        try{response=await readMenu()}
+        catch(error){
+          if(!['TimeoutError','TypeError'].includes(error.name))throw error;
+        }
+        if(!response||[502,503,504].includes(response.status)){
+          await new Promise(resolve=>setTimeout(resolve,350));
+          response=await readMenu();
+        }
         if(!response.ok) throw new Error(`پاسخ سامانه ${response.status}`);
         const html=await response.text();
         if(/name=["']password["']|ورود به سامانه|صفحه ورود/i.test(html)&&!html.includes('PhoneView')) throw new Error('نشست ورود معتبر نیست؛ دوباره در سامانه غذا وارد شو.');
         const parsed=parseMenuHtml(html,vendor,week.label);
         if(!parsed.rows.length) throw new Error('غذایی خوانده نشد؛ منوی قبلی حفظ شد.');
-        result.items.push(...parsed.rows);
         if(parsed.dateKeys.length){
+          result.items.push(...parsed.rows);
           result.week_ranges.push({restaurant_key:vendor.key,week_key:week.key,week_label:week.label,range_start:parsed.dateKeys[0],range_end:parsed.dateKeys[parsed.dateKeys.length-1]});
           venueOk=true;
         }else{
           throw new Error('تاریخ‌های این هفته در پاسخ سامانه پیدا نشد.');
         }
       }catch(error){
-        result.venue_errors.push({restaurant_key:vendor.key,error:`${week.label}: ${String(error?.message||error).slice(0,180)}`});
+        result.venue_errors.push({restaurant_key:vendor.key,week_key:week.key,error:`${week.label}: ${String(error?.message||error).slice(0,180)}`});
       }
     }
     if(venueOk) result.venues_checked.push(vendor.key);

@@ -147,3 +147,48 @@ class Planner(unittest.TestCase):
         self.assertEqual(data['selections'][0]['item_ref'],target)
         self.assertEqual([x['source_ref'] for x in data['items'] if x['is_reserved']],[target])
         self.assertFalse(data['changes'])
+
+    def test_partial_sync_keeps_bad_range_and_updates_good_range(self):
+        periods=[dict(week_key='next',restaurant_key=v,range_start=self.day,range_end=self.day)
+                 for v in ('toranj','polyfood')]
+        rows=[dict(service_date=self.day,restaurant_key=v,restaurant_id=m.FOOD_RESTAURANT_IDS[v],
+                   food_name='تازه' if v=='polyfood' else '',price_value=100,meal_type='lunch',
+                   reservation_id='testreservation123') for v in ('toranj','polyfood')]
+        data=dict(page_url=m.university.FOOD,week_ranges=periods,items=rows)
+        with patch.object(m.university,'read',return_value=data):
+            report=m._refresh_menu()
+        self.assertTrue(report['partial'])
+        self.assertEqual(report['venues_synced'],1)
+        self.assertTrue(m.sync_times()['food_partial'])
+        self.assertEqual({x['restaurant_key']:x['food_name'] for x in m.get_food_menu()['items']},
+                         {'toranj':'عدس پلو','polyfood':'تازه'})
+        self.assertEqual(len(report['fresh_ranges']),1)
+
+    def test_invalid_sync_keeps_reservation_and_timestamp(self):
+        self.menu(reserved=True)
+        old=m.get_food_menu()
+        m.set_setting('last_sync_food','123')
+        for data in [None,{},dict(items=[{}],week_ranges=[dict(restaurant_key='toranj',
+                     range_start=self.day,range_end=self.day,week_key='next')])]:
+            with patch.object(m.university,'read',return_value=data),self.assertRaises(m.HTTPException) as error:
+                m._refresh_menu()
+            self.assertEqual(error.exception.status_code,422)
+            self.assertEqual(m.get_food_menu()['selections'],old['selections'])
+            self.assertEqual(m.get_food_menu()['items'],old['items'])
+            self.assertEqual(m.sync_times()['food'],'123')
+
+    def test_moodle_incomplete_memberships(self):
+        good={'external_id':'47','name':'Math'}
+        data=dict(platform='aut_moodle',courses=[good,{'external_id':'xx','name':'Other'}],enrollment_complete=True)
+        with patch.object(m.university,'read',return_value=data),patch.object(m.classroom,'local_sync') as sync:
+            result=m._sync_courses()
+            sync.assert_called_once_with([good],complete=False)
+            self.assertTrue(result['partial'])
+            self.assertTrue(m.sync_times()['courses_partial'])
+            data['courses']=[good]
+            m._sync_courses()
+            sync.assert_called_with([good],complete=True)
+            self.assertNotIn('courses_partial',m.sync_times())
+            data['courses']=[{'external_id':'1','name':'Site'}]
+            with self.assertRaises(m.HTTPException):m._sync_courses()
+            self.assertEqual(sync.call_count,2)
