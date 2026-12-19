@@ -5,7 +5,11 @@ const fa = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(url, options={}) { if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Error('آفلاین هستی؛ هیچ درخواستی ارسال نشد.');let r;try{r=await fetch(url,{...options,cache:'no-store',headers:{'X-UD-Page':document.querySelector('meta[name=ud-page]').content,...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(options.headers||{})}})}catch(error){document.dispatchEvent(new CustomEvent('ud-network-failure'));throw Error('ارتباط قطع شد؛ اگر عملیاتی در حال ثبت بود، نتیجه را پس از اتصال بررسی کن.')}if(r.ok)document.dispatchEvent(new CustomEvent('ud-network-ok')); if(r.status===401 || r.headers.get('x-session-ended')){window.UDOffline?.clear();location.replace('/');throw Error('نشست پایان یافت')}const raw=await r.text(); let data={}; try{data=raw?JSON.parse(raw):{}}catch{} if(!r.ok) throw new Error(data.detail||raw.slice(0,240)||`خطای سرور ${r.status}`); return data; }
 function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
-function showPage(name){document.dispatchEvent(new CustomEvent('ud-page',{detail:name}));if(name!=='profile')$('autSecret').value='';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));$('pageTitle').textContent=pages[name];$('quickAdd').hidden=!['schedule','calendar'].includes(name);if(name==='home')renderHome();if(name==='tasks')renderTasks();if(name==='calendar')renderCalendar();if(name==='food')renderFood();if(name==='schedule')renderSchedule();if(name==='notifications')renderNotifications();if(name==='courses')renderCourses();if(name==='files')renderMaterials();if(name==='notes')renderNotes();if(name==='profile')renderProfile();}
+function showPage(name){
+  if(window.UDNavigation)return window.UDNavigation.go(name);
+  renderPage(name);
+}
+function renderPage(name){document.dispatchEvent(new CustomEvent('ud-page',{detail:name}));if(name!=='profile')$('autSecret').value='';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));$('pageTitle').textContent=pages[name];$('quickAdd').hidden=!['schedule','calendar'].includes(name);if(name==='home')renderHome();if(name==='tasks')renderTasks();if(name==='calendar')renderCalendar();if(name==='food')renderFood();if(name==='schedule')renderSchedule();if(name==='notifications')renderNotifications();if(name==='courses')renderCourses();if(name==='files')renderMaterials();if(name==='notes')renderNotes();if(name==='profile')renderProfile();}
 document.querySelectorAll('.nav[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 function courseOptions(selectId,includeAll=false){const s=$(selectId);if(!s)return;const first=includeAll?'<option value="all">همه درس‌ها</option>':'<option value="">بدون درس مشخص</option>';const old=s.value;s.innerHTML=first+state.courses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if([...s.options].some(o=>o.value===old))s.value=old;}
@@ -106,25 +110,26 @@ async function loadAll(){
     ['resources','/api/course-resources'],['notes','/api/notes'],['schedule','/api/schedule'],
     ['events','/api/events'],['reminders','/api/reminders']
   ];
-  const results=await Promise.allSettled(endpoints.map(([,url])=>api(url)));
+  const labels={courses:'درس‌ها',tasks:'تمرین‌ها',materials:'فایل‌ها',resources:'منابع',notes:'یادداشت‌ها',schedule:'برنامهٔ هفتگی',events:'رویدادها',reminders:'یادآورها'};
+  const results=await Promise.allSettled(endpoints.map(([,url])=>api(url,{signal:AbortSignal.timeout(15000)})));
   const errors=[];
   results.forEach((result,index)=>{
-    const [key,url]=endpoints[index];
-    if(result.status==='fulfilled')state[key]=Array.isArray(result.value)?result.value:[];
-    else { errors.push(`${url}: ${result.reason?.message||'خطای نامشخص'}`); state[key]=[]; }
+    const [key]=endpoints[index];
+    if(result.status==='fulfilled'&&Array.isArray(result.value))state[key]=result.value;
+    else errors.push(labels[key]);
   });
   await loadFoodData();
   try{
     const prefs=await api('/api/reminder-settings');
     state.reminderOffsets=prefs.offsets||[7,3,1,0];
-  }catch(error){errors.push(`تنظیمات یادآورها: ${error.message}`)}
+  }catch(error){errors.push('تنظیمات یادآورها')}
   ['taskCourse','noteCourse','materialCourse','scheduleCourse','eventCourse'].forEach(id=>courseOptions(id));
   ['taskCourseFilter','fileCourseFilter','noteCourseFilter'].forEach(id=>courseOptions(id,true));
   if($('scheduleDateSelect')&&!$('scheduleDateSelect').value)$('scheduleDateSelect').value=dateKey(new Date());
   renderHome();updateReminderBadge();
   if($('page-food')?.classList.contains('active'))renderFood();
   if(errors.length){
-    showBootStatus('بعضی اطلاعات بارگذاری نشدند',`بخش‌های سالم همچنان نمایش داده می‌شوند. برای جزئیات فنی، کنسول مرورگر را بررسی کن.\n${errors.slice(0,4).join('\n')}`,true);
+    showBootStatus('بعضی اطلاعات به‌روز نشدند',errors.join('، ')+'؛ ممکن است اطلاعات قبلی را ببینی. اتصال را بررسی کن و دوباره تلاش کن.',true);
   }else{
     try{
       const health=await api('/api/health');
@@ -145,11 +150,17 @@ async function bootUniDesk(){
   try{await getSettings()}catch(error){showBootStatus('اطلاعات اصلی بارگذاری شد، اما تنظیمات در دسترس نیست',error.message,true)}
   await loadProfile();
   renderHome();
+  window.UDNavigation?.start();
   if(!errors.length){
     try{await checkReminders()}catch(error){console.warn('Reminder startup check:',error)}
   }
 }
-$('appBootRetry')?.addEventListener('click',()=>bootUniDesk().catch(e=>showBootStatus('اتصال برقرار نشد',e.message,true)));
+$('appBootRetry')?.addEventListener('click',async()=>{
+  const button=$('appBootRetry');
+  button.disabled=true;
+  try{await bootUniDesk()}catch{showBootStatus('اتصال برقرار نشد','اجرای برنامه و اتصال شبکه را بررسی کن.',true)}
+  finally{button.disabled=false}
+});
 
 const foodVenueOrder = [
   {key:'polyfood_brothers2',name:'پلی‌فود برادران ۲ (سلف بالای اساتید)'},
