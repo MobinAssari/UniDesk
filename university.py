@@ -348,14 +348,30 @@ def extract(page,url,payload):
     script = 'food.js' if url == FOOD else 'moodle.js'
     try:
         result = page.evaluate((ROOT / 'portal' / script).read_text(encoding='utf8'), payload)
-        if url == FOOD and payload is None:
+    except Exception as exc:
+        if url != FOOD or payload is not None:
+            raise
+        # Never echo browser exceptions, response bodies or account information.
+        details = str(exc)
+        errors = [
+            (('نشست ورود','پاسخ سامانه 401','وارد food.aut'), 'LOGIN', 'دوباره وارد سامانه تغذیه شو.'),
+            (('پاسخ سامانه 403',), 'ACCESS', 'سامانه اجازه دریافت منو نداد. دسترسی صفحه رزرو را بررسی کن.'),
+            (('MENU_LOADING',), 'LOADING', 'بارگذاری گروه و رستوران‌ها کامل نشد. دوباره تلاش کن.'),
+            (('MENU_VENDOR',), 'VENDOR', 'هیچ‌کدام از رستوران‌های این گروه در یونی‌دسک تعریف نشده‌اند.'),
+            (('TimeoutError','timed out','Failed to fetch','پاسخ سامانه 5','پاسخ سامانه 429'), 'NETWORK', 'دریافت پاسخ از سامانه تغذیه ناموفق بود. کمی بعد دوباره تلاش کن.'),
+            (('ساختار منو','تاریخ‌های این هفته','عنوان غذا'), 'FORMAT', 'ساختار منوی دانشگاه خوانده نشد. منو را در صفحه رزرو دانشگاه بررسی کن.'),
+            (('غذایی خوانده نشد',), 'EMPTY', 'در پاسخ دو هفته غذایی قابل خواندن نبود. منوی دانشگاه را بررسی کن.'),
+        ]
+        code, message = next(((code, msg) for keys, code, msg in errors if any(k in details for k in keys)),
+                             ('READ', 'خواندن منو ناموفق بود. صفحه رزرو دانشگاه را بررسی کن.'))
+        raise HTTPException(422, f'{message} منوی قبلی حفظ شد. (MENU_{code})') from None
+    if url == FOOD and payload is None:
+        try:
             credit = page.locator('#headerCredit')
             if credit.count():
-                digits = ''.join(c for c in credit.first.inner_text() if c.isdecimal())
+                digits = ''.join(c for c in credit.first.inner_text(timeout=1200) if c.isdecimal())
                 if digits:
                     result['credit_rial'] = int(digits)
-        return result
-    except Exception as exc:
-        if url == FOOD and payload is None:
-            raise HTTPException(422, 'منویی دریافت نشد. با «باز کردن تغذیه» گروه دانشجویی و فهرست رستوران‌ها را بررسی کن. منوی قبلی حفظ شد.') from exc
-        raise
+        except Exception:
+            pass  # Balance is optional. Keep the successful menu.
+    return result

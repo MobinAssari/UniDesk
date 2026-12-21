@@ -16,18 +16,23 @@ global.fetch=async (url,opts)=>{
 };
 global.DOMParser=class {
   parseFromString(html){
-    const date={textContent:html==='next'?'۱۴۰۵/۰۱/۰۸':'۱۴۰۵/۰۱/۰۱'};
+    const date={textContent:html==='next'?'۱۴۰۵\u200f/۰۱/۰۸':'۱۴۰۵/۰۱/۰۱'};
     const input={checked:booked,id:'testReservation1---x',disabled:false,hasAttribute:()=>false,getAttribute:()=>null};
     const label={cloneNode:()=>({textContent:'عدس پلو',querySelectorAll:()=>[]}),querySelector:()=>({textContent:price})};
     const food={querySelector:q=>q.startsWith('input')?input:label};
     const day={classList:{contains:()=>true},querySelector:()=>date};
-    const meal={querySelector:()=>({textContent:'ناهار'}),querySelectorAll:()=>[food]};
+    const meal={querySelector:()=>({textContent:'نهار'}),querySelectorAll:()=>[food]};
     const phone={children:[day,meal],querySelectorAll:()=>[date]};
     return {documentElement:{outerHTML:html},querySelector:q=>q.includes('PhoneView')?phone:null,querySelectorAll:()=>[input]};
   }
 };
 (async()=>{
   const original=global.fetch;
+  const saved=fields['#Restaurant'];
+  fields['#Restaurant']={options:[]};
+  setTimeout(()=>{fields['#Restaurant']=saved},20);
+  assert.equal((await portal(null)).items.length,2);
+  assert.equal(posts,0);
   const old=fields['#Restaurant'].options;
   fields['#Restaurant'].options=['1','3','4','5','14','15'].map(value=>({value,textContent:'سلف '+value}));
   let live=0,max=0,calls=0;

@@ -1,26 +1,34 @@
 (async function foodPortal(request) {
   const host = location.hostname.toLowerCase();
   if (location.origin !== 'https://food.aut.ac.ir' || !document.querySelector('#PersonGroup')) throw new Error('برای خواندن منو، وارد food.aut.ac.ir شو.');
-  const personGroup = document.querySelector('#PersonGroup');
-  const restaurantSelect = document.querySelector('#Restaurant');
-  if (!personGroup?.value || !restaurantSelect) throw new Error('صفحه رزرو غذا یا گروه کاربری در این صفحه پیدا نشد. پس از ورود، صفحه «رزرو» را باز کن.');
-  // The portal rebuilds #Restaurant asynchronously after the person group is chosen.
-  // Do not race that AJAX refresh and accidentally import its initial fallback options.
-  const portalLoader = document.querySelector('#ajaxLoader');
-  if (portalLoader) {
-    const waitStarted = Date.now();
-    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-    while (Date.now() - waitStarted < 10000 && getComputedStyle(portalLoader).display !== 'none') await delay(150);
-    if (getComputedStyle(portalLoader).display !== 'none') throw new Error('سامانه هنوز در حال دریافت فهرست رستوران‌هاست؛ پس از پایان بارگذاری دوباره استخراج کن.');
-    await delay(300);
+  // The group change can replace both selects, even while the old list is populated.
+  const snapshot = () => {
+    const group=document.querySelector('#PersonGroup');
+    const select=document.querySelector('#Restaurant');
+    const loader=document.querySelector('#ajaxLoader');
+    const busy=loader && getComputedStyle(loader).display!=='none' &&
+      getComputedStyle(loader).visibility!=='hidden' && loader.getClientRects?.().length!==0;
+    const ready=group?.value && group.value!=='0' && select?.options &&
+      [...select.options].some(o=>o.value && o.value!=='0' && o.textContent?.trim());
+    return {group,select,busy,ready};
+  };
+  let state=snapshot();
+  const start=Date.now();
+  if(document.querySelector('#ajaxLoader') || state.busy || !state.ready){
+    do {
+      await new Promise(resolve=>setTimeout(resolve,250));
+      state=snapshot();
+    } while((state.busy || !state.ready) && Date.now()-start<12000);
   }
+  if(state.busy || !state.ready) throw Error('MENU_LOADING');
+  const {group:personGroup,select:restaurantSelect}=state;
 
   const digitMap = {'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
   const ascii = value => String(value || '').replace(/[۰-۹٠-٩]/g, ch => digitMap[ch] || ch);
   const clean = value => String(value || '').replace(/\u00a0/g,' ').replace(/[\t\r]+/g,' ').replace(/\s{2,}/g,' ').trim();
   const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const jalaliToGregorian = (raw) => {
-    const m = ascii(raw).match(/(\d{4})\s*[\/\-]\s*(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
+    const m = ascii(raw).replace(/[\u200e\u200f\u061c]/g,'').match(/(\d{4})\s*[\/\-]\s*(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
     if (!m) return '';
     const jy=Number(m[1]), jm=Number(m[2]), jd=Number(m[3]);
     if (jm<1||jm>12||jd<1||jd>31) return '';
@@ -65,6 +73,7 @@
     .filter(option=>vendorCatalog[option.id])
     .map(option=>({...vendorCatalog[option.id],id:option.id,name:option.name || vendorCatalog[option.id].name}));
   const unsupportedOptions = availableOptions.filter(option=>!vendorCatalog[option.id] && option.id!=='20');
+  if(!vendors.length && !request) throw Error('MENU_VENDOR');
   if(!vendors.length) throw new Error('فهرست رستوران‌های گروه فعلی هنوز بارگذاری نشده است. چند ثانیه صبر کن و صفحه رزرو را دوباره باز کن.');
   const result = {
     platform:'aut_food', page_url:location.origin + location.pathname, page_title:'سامانه تغذیه AUT',
@@ -81,6 +90,10 @@
     const phone = doc.querySelector('#mainTable .PhoneView, .PhoneView');
     if(!phone) throw new Error('ساختار منوی رستوران در پاسخ سامانه پیدا نشد.');
     const children=[...phone.children];
+    // Some views wrap the entire week in one additional element.
+    if(children.length===1 && children[0].querySelector?.('.dayContainer')){
+      children.splice(0,1,...children[0].children);
+    }
     let currentDate='', currentDateLabel='';
     const rows=[];
     const dateKeys=[...phone.querySelectorAll('.dayContainer .date')].map(el=>jalaliToGregorian(clean(el.textContent||''))).filter(Boolean);
@@ -93,7 +106,7 @@
       }
       if(!currentDate) continue;
       const mealLabel=clean(child.querySelector('.reserveFoodMeal .TimeMeal, .TimeMeal')?.textContent||'');
-      const mealType=/ناهار/.test(mealLabel)?'lunch':(/شام/.test(mealLabel)?'dinner':'');
+      const mealType=/ناهار|نهار/.test(mealLabel)?'lunch':(/شام/.test(mealLabel)?'dinner':'');
       if(!mealType) continue;
       const foods=[...child.querySelectorAll('.WeekMeal .foodMainCnt, #MealDiv .foodMainCnt')];
       for(const food of foods){
