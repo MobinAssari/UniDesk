@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#101b2c">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/ud192.png">
-<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.11.0"><link rel="stylesheet" href="/static/chat.css?v=3"><link rel="stylesheet" href="/static/food-plus.css?v=3.5.0"><link rel="stylesheet" href="/static/mobile.css?v=3.6.0"></head>
+<script defer src="/static/install.js"></script><link rel="stylesheet" href="/static/ui.css?v=3.15.0"><link rel="stylesheet" href="/static/chat.css?v=3"><link rel="stylesheet" href="/static/food-plus.css?v=3.5.0"><link rel="stylesheet" href="/static/mobile.css?v=3.6.0"></head>
 <body>
 <div class="app-shell">
   <aside class="sidebar" id="mobileMoreMenu">
@@ -25,6 +25,8 @@
       <h1 id="pageTitle">خانه</h1>
       <div class="top-actions">
         <span class="today" id="todayLabel"></span>
+        <button class="secondary desktopShortcut" type="button" id="quickAut" aria-haspopup="dialog" aria-controls="quickPanel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>اتصال به دانشگاه</button>
+        <button class="secondary desktopShortcut" type="button" id="quickUpdate" aria-haspopup="dialog" aria-controls="quickPanel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6M12 8v8m-3-3 3 3 3-3"/></svg>بررسی آپدیت</button>
         <button class="primary" id="quickAdd" hidden>＋ افزودن تمرین</button>
         <button class="secondary" data-go="notifications">اعلان‌ها <i id="reminderBadge" class="nav-badge" style="display:none">۰</i></button>
         <button class="secondary" data-go="profile">حساب من</button>
@@ -288,6 +290,10 @@
   </main>
 </div>
 
+<dialog id="quickPanel" aria-labelledby="quickHeading">
+  <div class="dialog-head"><h3 id="quickHeading"></h3><button type="button" class="secondary" id="quickClose" aria-label="بستن">×</button></div>
+  <div id="quickContent"></div>
+</dialog>
 <dialog id="scheduleDialog" class="dialog"><form method="dialog" id="scheduleForm"><div class="dialog-head"><h3>افزودن جلسه به برنامه هفته</h3><button class="x" value="cancel">×</button></div><label>عنوان جلسه<input id="scheduleTitle" required placeholder="مثلاً مدیریت فناوری و نوآوری"></label><label>درس مرتبط<select id="scheduleCourse"><option value="">بدون درس مشخص</option></select></label><label>روز هفته<select id="scheduleDay"><option value="0">شنبه</option><option value="1">یکشنبه</option><option value="2">دوشنبه</option><option value="3">سه‌شنبه</option><option value="4">چهارشنبه</option><option value="5">پنجشنبه</option><option value="6">جمعه</option></select></label><div class="schedule-time-fields"><label>از ساعت<input id="scheduleStart" type="time" value="08:00" required></label><label>تا ساعت<input id="scheduleEnd" type="time" value="09:30" required></label></div><label>استاد / برگزارکننده<input id="scheduleInstructor" placeholder="اختیاری"></label><label>مکان / کلاس<input id="scheduleLocation" placeholder="مثلاً کلاس ۳۰۳"></label><label>نوع جلسه<select id="scheduleType"><option value="normal">کلاس عادی</option><option value="makeup">جلسه جبرانی</option><option value="other">جلسه دیگر</option></select></label><label>توضیحات<textarea id="scheduleNotes" rows="3" placeholder="توضیحات تکمیلی"></textarea></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveScheduleSession" value="default">ذخیره جلسه</button></div></form></dialog>
 
 <dialog id="eventDialog" class="dialog"><form method="dialog" id="eventForm"><div class="dialog-head"><h3>ایجاد رویداد</h3><button class="x" value="cancel">×</button></div><label>عنوان رویداد<input id="eventTitle" required maxlength="200" placeholder="مثلاً جلسه با استاد راهنما"></label><label>درس مرتبط<select id="eventCourse"><option value="">بدون درس مشخص</option></select></label><div class="schedule-time-fields"><label>تاریخ و ساعت شروع<input id="eventStart" type="datetime-local" required></label><label>تاریخ و ساعت پایان<input id="eventEnd" type="datetime-local" required></label></div><label>مکان / لینک جلسه<input id="eventLocation" placeholder="مثلاً دفتر استاد یا لینک آنلاین"></label><label>تکرار<select id="eventRecurrence"><option value="none">تکرار نشود؛ فقط همین یک‌بار</option><option value="daily">هر روز</option><option value="weekly">هر هفته</option><option value="monthly">هر ماه</option></select></label><label id="eventRepeatUntilWrap" hidden>تکرار تا تاریخ<input id="eventRepeatUntil" type="date"></label><label>توضیحات<textarea id="eventDescription" rows="3" placeholder="یادداشت یا جزئیات تکمیلی"></textarea></label><div class="dialog-actions"><button class="secondary" value="cancel">انصراف</button><button class="primary" id="saveEvent" value="default">ذخیره رویداد</button></div></form></dialog>
@@ -307,4 +313,4 @@
 </dialog>
 <div id="toast" role="status" class="toast"></div>
 <script src="/static/app.js?v=3.14.0"></script>
-<script src="/static/manage.js?v=3.11.0"></script><script src="/static/dishes.js?v=3.14.0"></script><script src="/static/ui.js?v=3.14.0"></script><script src="/static/updates.js?v=3.10.0"></script><script src="/static/desktop.js?v=3.10.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.11.0"></script><script src="/static/push.js?v=3.6.0"></script><script src="/static/navigation.js?v=3.13.0"></script></body></html>
+<script src="/static/manage.js?v=3.11.0"></script><script src="/static/dishes.js?v=3.14.0"></script><script src="/static/ui.js?v=3.14.0"></script><script src="/static/updates.js?v=3.10.0"></script><script src="/static/desktop.js?v=3.10.1"></script><script src="/static/realtime.js?v=3.9.0"></script><script src="/static/chat.js?v=3.9.0"></script><script src="/static/food-plus.js?v=3.4.0"></script><script src="/static/notifications.js?v=3.5.0"></script><script src="/static/food-insights.js?v=3.4.0"></script><script src="/static/food-exchange.js?v=3.9.0"></script><script src="/static/direct-transfer.js?v=3.6.2"></script><script src="/static/offline-crypto.js"></script><script src="/static/mobile.js?v=3.11.0"></script><script src="/static/push.js?v=3.6.0"></script><script src="/static/navigation.js?v=3.13.0"></script><script src="/static/shortcuts.js?v=3.15.0"></script></body></html>

@@ -110,3 +110,29 @@ dialog::backdrop,#page-food dialog::backdrop{background:#050e20aa;backdrop-filte
  #page-food #fpAuto select{max-width:100%;min-width:0}
  #page-food .fp-panel,#page-food .fx-panel,#page-food .fi-panel{min-width:0;overflow-wrap:anywhere}
 }
+
+.topbar .desktopShortcut{display:none}
+@media(min-width:761px){
+ .main .topbar{position:sticky;top:0;z-index:15;background:var(--bg);height:auto;min-height:76px;padding-block:12px}
+ .topbar .desktopShortcut{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+ .desktopShortcut svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+ .topbar .desktopShortcut:hover{background:var(--tint);color:var(--signal)}
+}
+@media(min-width:761px) and (max-width:1320px){
+ .topbar .today{display:none}
+ .main .topbar .top-actions{gap:6px}
+ .main .topbar .top-actions button{padding-inline:10px;font-size:13px}
+}
+#quickPanel{width:min(460px,94vw);max-height:85dvh;margin:9vh auto auto;padding:0 22px 22px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:0 20px 70px #0004}
+#quickPanel .dialog-head{position:sticky;top:0;background:var(--surface);z-index:1;display:flex;align-items:center;justify-content:space-between;padding-block:14px}
+#quickHeading{margin:0;color:inherit}
+#quickClose{font-size:21px;line-height:1;padding:6px 10px}
+#quickPanel #autConsent{width:auto}
+#quickPanel #autForm h3,#quickPanel #autForm [data-go],#quickPanel #updatesTitle,#quickPanel #releaseCurrent,#quickPanel #releaseArchive,#quickPanel #downloadUpdate,#quickPanel #installReason~*{display:none}
+#quickPanel #updates{display:flex;flex-direction:column;gap:10px;background:none;border:0;box-shadow:none;padding:0;margin:0}
+#quickPanel #updates>*{margin:0}
+#quickPanel #updates .updateActions:has(#checkUpdate){order:5}
+#quickPanel #updates .updateActions:has(#installDesktopUpdate[hidden]){display:none}
+#quickPanel #releaseNext{order:6}
+#quickPanel #autStatus,#quickPanel #installReason{line-height:1.9;color:var(--sub)}
+#quickPanel #saveAut,#quickPanel #installDesktopUpdate{flex:1}
