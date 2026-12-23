@@ -250,7 +250,7 @@ def _guided_moodle(ctx):
     raise HTTPException(409, "پنجره بسته شد یا زمان ورود تمام شد. فهرست قبلی حفظ شد. (M-WINDOW)")
 
 
-def visit(url,ctx,saved):
+def visit(url,ctx,saved,*,menu_read=False):
     if url not in (FOOD,MOODLE):
         raise HTTPException(400,"سامانه نامعتبر است.")
     page=ctx.new_page()
@@ -295,7 +295,7 @@ def visit(url,ctx,saved):
     ready = _ready(page,url)
     if not ready:
         raise HTTPException(409,_problem(page))
-    if url == FOOD:
+    if url == FOOD and not menu_read:
         try:
             ready.wait_for_function("""() => {
               const group=document.querySelector('#PersonGroup');
@@ -332,7 +332,7 @@ def read(url,payload=None,*,guided=False):
             raise HTTPException(503,"مرورگر Chromium روی سرور نصب نیست.")
         try:
             ctx=browser.new_context(timezone_id="Asia/Tehran")
-            page=_guided_moodle(ctx) if guided else visit(url,ctx,creds)
+            page=_guided_moodle(ctx) if guided else visit(url,ctx,creds,menu_read=url == FOOD and payload is None)
             if url == MOODLE:
                 page, payload = page
             account.ensure_claim(creds[0],verified=True)
@@ -356,6 +356,10 @@ def extract(page,url,payload):
         errors = [
             (('نشست ورود','پاسخ سامانه 401','وارد food.aut'), 'LOGIN', 'دوباره وارد سامانه تغذیه شو.'),
             (('پاسخ سامانه 403',), 'ACCESS', 'سامانه اجازه دریافت منو نداد. دسترسی صفحه رزرو را بررسی کن.'),
+            (('MENU_GROUP',), 'GROUP', 'گروه فعال مشخص نیست. در صفحه رزرو دانشگاه گزینه‌های گروه دانشجویی را بررسی کن.'),
+            (('MENU_LIST',), 'LIST', 'برای گروه فعال رستورانی بارگذاری نشد. فهرست را در صفحه رزرو دانشگاه بررسی کن.'),
+            (('MENU_ID',), 'ID', 'قالب شناسه رستوران در سامانه دانشگاه قابل خواندن نیست.'),
+            (('MENU_DISABLED',), 'DISABLED', 'گزینه‌های رستوران در سامانه دانشگاه غیرفعال‌اند.'),
             (('MENU_LOADING',), 'LOADING', 'بارگذاری گروه و رستوران‌ها کامل نشد. دوباره تلاش کن.'),
             (('MENU_VENDOR',), 'VENDOR', 'هیچ‌کدام از رستوران‌های این گروه در یونی‌دسک تعریف نشده‌اند.'),
             (('TimeoutError','timed out','Failed to fetch','پاسخ سامانه 5','پاسخ سامانه 429'), 'NETWORK', 'دریافت پاسخ از سامانه تغذیه ناموفق بود. کمی بعد دوباره تلاش کن.'),

@@ -29,6 +29,19 @@ global.DOMParser=class {
 (async()=>{
   const original=global.fetch;
   const saved=fields['#Restaurant'];
+  const originalGroup=fields['#PersonGroup'];
+  for(const initial of ['-1','3']){
+    let changes=0;
+    fields['#Restaurant']={options:[{value:'-1',textContent:'انتخاب'}]};
+    fields['#PersonGroup']={value:initial,options:[{value:'-1'},{value:'3'}],
+      dispatchEvent(event){
+        assert.equal(event.type,'change');assert.equal(this.value,'3');changes++;
+        setTimeout(()=>{fields['#Restaurant']=saved},20);
+      }};
+    assert.equal((await portal(null)).items.length,2);
+    assert.equal(changes,1);assert.equal(posts,0);
+  }
+  fields['#PersonGroup']=originalGroup;
   fields['#Restaurant']={options:[]};
   setTimeout(()=>{fields['#Restaurant']=saved},20);
   assert.equal((await portal(null)).items.length,2);

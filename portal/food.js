@@ -1,31 +1,52 @@
 (async function foodPortal(request) {
   const host = location.hostname.toLowerCase();
   if (location.origin !== 'https://food.aut.ac.ir' || !document.querySelector('#PersonGroup')) throw new Error('برای خواندن منو، وارد food.aut.ac.ir شو.');
-  // The group change can replace both selects, even while the old list is populated.
-  const snapshot = () => {
-    const group=document.querySelector('#PersonGroup');
-    const select=document.querySelector('#Restaurant');
-    const loader=document.querySelector('#ajaxLoader');
-    const busy=loader && getComputedStyle(loader).display!=='none' &&
-      getComputedStyle(loader).visibility!=='hidden' && loader.getClientRects?.().length!==0;
-    const ready=group?.value && group.value!=='0' && select?.options &&
-      [...select.options].some(o=>!o.disabled && /^[1-9۱-۹١-٩][0-9۰-۹٠-٩]{0,8}$/.test(String(o.value).trim()) && o.textContent?.trim());
-    return {group,select,busy,ready};
-  };
-  let state=snapshot();
-  const start=Date.now();
-  if(document.querySelector('#ajaxLoader') || state.busy || !state.ready){
-    do {
-      await new Promise(resolve=>setTimeout(resolve,250));
-      state=snapshot();
-    } while((state.busy || !state.ready) && Date.now()-start<12000);
-  }
-  if(state.busy || !state.ready) throw Error('MENU_LOADING');
-  const {group:personGroup,select:restaurantSelect}=state;
-
   const digitMap = {'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
   const ascii = value => String(value || '').replace(/[۰-۹٠-٩]/g, ch => digitMap[ch] || ch);
   const clean = value => String(value || '').replace(/\u00a0/g,' ').replace(/[\t\r]+/g,' ').replace(/\s{2,}/g,' ').trim();
+  const optionId=o=>ascii(o.value).trim();
+  const validId=o=>/^[1-9][0-9]{0,8}$/.test(optionId(o));
+  const usable=o=>!o.disabled && validId(o) && clean(o.textContent);
+  const start=Date.now();
+  let refreshed=false, stableSince=start, signature='', personGroup, restaurantSelect;
+  while(true){
+    const group=document.querySelector('#PersonGroup');
+    const select=document.querySelector('#Restaurant');
+    const options=Array.from(select?.options||[]);
+    const groups=Array.from(group?.options||[]).filter(o=>!o.disabled && validId(o));
+    const active=group && validId(group) && (!group.options || groups.some(o=>o.value===group.value));
+    const loader=document.querySelector('#ajaxLoader');
+    const style=loader && getComputedStyle(loader);
+    const busy=loader && style.display!=='none' && style.visibility!=='hidden' &&
+      style.opacity!=='0' && loader.getClientRects?.().length!==0;
+    const ready=active && options.some(usable);
+    const now=Date.now();
+    const key=JSON.stringify([group?.value,options.filter(usable).map(optionId)]);
+    if(key!==signature){signature=key;stableSince=now}
+    // An initial selection may never have fired the portal's change handler.
+    // Trigger it at most once on reads, never guess between multiple groups.
+    if(!request && !ready && !refreshed && now-start>=1000 &&
+       (active || groups.length===1) && !globalThis.jQuery?.active && group?.dispatchEvent){
+      if(!active) group.value=groups[0].value;
+      refreshed=true;
+      group.dispatchEvent(new Event('change',{bubbles:true}));
+      stableSince=now;
+    }else if(ready && (!loader && !refreshed || now-stableSince>=300) &&
+        (!busy || (!request && now-stableSince>=3000 && !globalThis.jQuery?.active))){
+      personGroup=group;
+      restaurantSelect=select;
+      break;
+    }
+    if(now-start>=15000){
+      if(!active)throw Error('MENU_GROUP');
+      if(busy)throw Error('MENU_LOADING');
+      if(options.some(o=>validId(o) && o.disabled))throw Error('MENU_DISABLED');
+      if(options.some(o=>o.value && !['0','-1'].includes(optionId(o))))throw Error('MENU_ID');
+      throw Error('MENU_LIST');
+    }
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }
+
   const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const jalaliToGregorian = (raw) => {
     const m = ascii(raw).replace(/[\u200e\u200f\u061c]/g,'').match(/(\d{4})\s*[\/\-]\s*(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
@@ -66,11 +87,10 @@
     '9':{key:'sisters_dorm_dinner',name:'سلف شام خوابگاه خواهران'},
     '2':{key:'clean_food',name:'کلین فود (Clean Food)'}
   };
-  const optionId=o=>ascii(o.value).trim();
   const uniqueOptions=new Map();
   for(const o of restaurantSelect.options){
     const id=optionId(o), name=clean(o.textContent);
-    if(!o.disabled && /^[1-9][0-9]{0,8}$/.test(id) && name && !uniqueOptions.has(id))
+    if(usable(o) && !uniqueOptions.has(id))
       uniqueOptions.set(id,{id,name});
   }
   const availableOptions=[...uniqueOptions.values()];
