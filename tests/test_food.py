@@ -59,6 +59,28 @@ class Planner(unittest.TestCase):
                 m.university_sync.menu(m.FoodMenuImportIn,m.FOOD_RESTAURANT_IDS)
         self.assertIsNone(m.university_sync.restaurant_id('aut_1',m.FOOD_RESTAURANT_IDS))
 
+    def test_token_portal_menu_and_block_old_booking(self):
+        day=self.day
+        key='aut_name_0123456789abcdef'
+        data=dict(page_url='https://food.aut.ac.ir/Reserves',person_group_id='g0123456789abcdef',
+            wallet_id='w0123456789abcdef',protocol='token',
+            items=[dict(service_date=day,meal_type='lunch',restaurant_key=key,
+                restaurant_id='n0123456789abcdef',restaurant_name='سلف جدید',food_name='عدس پلو',
+                price_value=350000,price_label='350000',is_selectable=True)],
+            week_ranges=[dict(restaurant_key=key,range_start=day,range_end=day,week_key='next')])
+        with patch.object(m.university_sync.university,'run',return_value=data):
+            menu,_=m.university_sync.menu(m.FoodMenuImportIn,m.FOOD_RESTAURANT_IDS)
+            m._save_menu(menu)
+            self.assertEqual(m.get_food_menu()['venues'][key],'سلف جدید')
+            self.assertIn(key,m.get_food_preferences()['visible_venues'])
+            self.assertEqual(m.get_setting('food_person_group_id'),data['person_group_id'])
+            self.assertEqual(m.get_setting('food_wallet_id'),data['wallet_id'])
+            ref=next(x['source_ref'] for x in m.get_food_menu()['items'] if x['restaurant_key']==key)
+            m.save_food_selection(m.FoodSelectionIn(service_date=day,meal_type='lunch',item_ref=ref))
+            self.assertFalse(m.food_registration_preview()['items'][0]['ready'])
+            with self.assertRaises(m.HTTPException):
+                m.confirm_food(m.ConfirmFood(week=day,group=data['person_group_id'],wallet=data['wallet_id'],refs=[ref]))
+
     def test_partial(self):
         self.menu(reserved=True)
         self.menu('polyfood')

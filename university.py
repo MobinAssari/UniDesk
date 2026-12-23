@@ -349,6 +349,8 @@ def extract(page,url,payload):
     try:
         result = page.evaluate((ROOT / 'portal' / script).read_text(encoding='utf8'), payload)
     except Exception as exc:
+        if url == FOOD and payload is not None and "MENU_MANUAL_RESERVE" in str(exc):
+            raise HTTPException(409,"سامانه دانشگاه فرایند تأیید رزرو را تغییر داده است. فعلاً در خود سامانه رزرو کن.") from None
         if url != FOOD or payload is not None:
             raise
         # Never echo browser exceptions, response bodies or account information.

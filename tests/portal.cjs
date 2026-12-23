@@ -55,6 +55,32 @@ global.DOMParser=class {
   const stale={...dynamic.items[0],person_group_id:'3',wallet_id:'1',week_endpoint:'current'};
   assert.equal((await portal({reservations:[stale]})).results[0].success,false);
   assert.equal(posts,0);
+  // The new portal uses session-bound opaque values, never local numeric IDs.
+  const groupToken='mock-group-token-'.padEnd(86,'G'), restaurantToken='mock-restaurant-token-'.padEnd(86,'R');
+  fields['#PersonGroup']={value:groupToken,options:[{value:groupToken,textContent:'دانشجویان روزانه خوابگاهی'}]};
+  fields['#Restaurant']={options:[{value:'',textContent:'انتخاب'},
+    {value:restaurantToken,textContent:'سلف برادران دانشگاه (وعده ناهار: سلف ترنج  وعده شام: سلف مشاهیر)'}]};
+  let tokenReads=0;
+  global.fetch=async (u,o)=>{
+    const params=new URLSearchParams(o.body);
+    assert.equal(params.get('personGroupToken'),groupToken);
+    assert.equal(params.get('restaurantToken'),restaurantToken);
+    assert.equal(params.has('personGroupId'),false);
+    assert.equal(params.has('restId'),false);tokenReads++;
+    return original(u,o);
+  };
+  const migrated=await portal(null);
+  assert.equal(tokenReads,2);assert.equal(migrated.items.length,2);
+  assert.equal(migrated.items[0].restaurant_key,'toranj');
+  assert.equal(migrated.items[0].restaurant_id,'1');
+  assert.equal(migrated.items[0].reservation_id,'');
+  assert.equal(migrated.protocol,'token');
+  assert.match(migrated.person_group_id,/^g[a-f0-9]{16}$/);
+  assert.equal(JSON.stringify(migrated).includes(groupToken),false);
+  assert.equal(JSON.stringify(migrated).includes(restaurantToken),false);
+  await assert.rejects(portal({reservations:[]}),/MENU_MANUAL_RESERVE/);
+  assert.equal(posts,0);
+  fields['#PersonGroup']=originalGroup;fields['#Restaurant']=saved;global.fetch=original;
   const old=fields['#Restaurant'].options;
   fields['#Restaurant'].options=['1','3','4','5','14','15'].map(value=>({value,textContent:'سلف '+value}));
   let live=0,max=0,calls=0;

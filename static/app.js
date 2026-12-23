@@ -188,7 +188,7 @@ async function loadFoodData(){
     for(let i=foodVenueOrder.length-1;i>=0;i--)
       if(foodVenueOrder[i].key.startsWith('aut_'))foodVenueOrder.splice(i,1);
     for(const [key,name] of Object.entries(data.venues||{}))
-      if(/^aut_[1-9][0-9]{0,8}$/.test(key))foodVenueOrder.push({key,name});
+      if(/^aut_(?:[1-9][0-9]{0,8}|name_[a-f0-9]{16})$/.test(key))foodVenueOrder.push({key,name});
     state.changes=data.changes||[];
     state.foodSelections=data.selections||[];
     state.foodSyncs=data.syncs||[];
@@ -424,7 +424,7 @@ $('foodRefresh').onclick=()=>working('در حال دریافت منوی دو ه�
   $('credit').textContent=data.credit_rial!=null?'اعتبار هنگام دریافت · '+fa(data.credit_rial/10)+' تومان':'';
   const hasOptions=offset=>state.foodItems.some(x=>inWeek(x,foodWeekRange(offset))&&state.foodVisibleVenues.includes(x.restaurant_key)&&!unavailable(x));
   if(!hasOptions(state.foodWeekOffset)&&hasOptions(1-state.foodWeekOffset))state.foodWeekOffset=1-state.foodWeekOffset;
-  return data.message+(data.partial?' دریافت ناقص بود. بازه‌های قبلی را در بخش وضعیت بررسی کن.':'');
+  return data.message+(data.partial?' دریافت ناقص بود. بازه‌های قبلی را در بخش وضعیت بررسی کن.':'')+(data.manual_reservation?' برای ثبت نهایی از «باز کردن تغذیه» استفاده کن.':'');
 });
 $('foodComparison').onclick=e=>{
   const b=e.target.closest('button[data-ref]');if(!b||b.disabled)return;

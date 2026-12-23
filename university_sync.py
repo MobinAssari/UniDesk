@@ -44,7 +44,8 @@ def restaurant_id(key, catalog):
     match = re.fullmatch(r'aut_([1-9][0-9]{0,8})', key)
     if match and match[1] not in catalog.values():
         return match[1]
-    return None
+    match = re.fullmatch(r'aut_name_([a-f0-9]{16})', key)
+    return 'n'+match[1] if match else None
 
 
 def menu(model, restaurant_ids):

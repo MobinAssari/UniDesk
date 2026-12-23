@@ -4,8 +4,14 @@
   const digitMap = {'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
   const ascii = value => String(value || '').replace(/[۰-۹٠-٩]/g, ch => digitMap[ch] || ch);
   const clean = value => String(value || '').replace(/\u00a0/g,' ').replace(/[\t\r]+/g,' ').replace(/\s{2,}/g,' ').trim();
-  const optionId=o=>ascii(o.value).trim();
-  const validId=o=>/^[1-9][0-9]{0,8}$/.test(optionId(o));
+  const optionId=o=>ascii(o?.value).trim();
+  const numeric=o=>/^[1-9][0-9]{0,8}$/.test(optionId(o));
+  const opaque=o=>/^[A-Za-z0-9_-]{20,512}$/.test(String(o?.value||''));
+  const validId=o=>numeric(o)||opaque(o);
+  const nameKey=value=>ascii(clean(value)).normalize('NFKC').toLowerCase()
+    .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\u200d\u200e\u200f()،:\-]/g,'');
+  const fingerprint=async name=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nameKey(name)))))
+    .slice(0,8).map(n=>n.toString(16).padStart(2,'0')).join('');
   const usable=o=>!o.disabled && validId(o) && clean(o.textContent);
   const start=Date.now();
   let refreshed=false, stableSince=start, signature='', personGroup, restaurantSelect;
@@ -19,7 +25,7 @@
     const style=loader && getComputedStyle(loader);
     const busy=loader && style.display!=='none' && style.visibility!=='hidden' &&
       style.opacity!=='0' && loader.getClientRects?.().length!==0;
-    const ready=active && options.some(usable);
+    const ready=active && options.some(o=>usable(o) && opaque(o)===opaque(group));
     const now=Date.now();
     const key=JSON.stringify([group?.value,options.filter(usable).map(optionId)]);
     if(key!==signature){signature=key;stableSince=now}
@@ -47,6 +53,9 @@
     await new Promise(resolve=>setTimeout(resolve,200));
   }
 
+  const tokenMode=opaque(personGroup);
+  if(request && (tokenMode || document.querySelector('#reservationCaptchaDialog')))
+    throw Error('MENU_MANUAL_RESERVE');
   const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const jalaliToGregorian = (raw) => {
     const m = ascii(raw).replace(/[\u200e\u200f\u061c]/g,'').match(/(\d{4})\s*[\/\-]\s*(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
@@ -87,21 +96,52 @@
     '9':{key:'sisters_dorm_dinner',name:'سلف شام خوابگاه خواهران'},
     '2':{key:'clean_food',name:'کلین فود (Clean Food)'}
   };
+  // The token portal's options change between sessions. Map known names to existing
+  // local restaurant IDs; use a stable name digest for new venues. Never export tokens.
+  const aliases = new Map([
+    ['15','رستوران پلی فود برادران 2 (سلف بالای اساتید)'],
+    ['23','رستوران پلی فود- بیرون بر برادران'],
+    ['29','رستوران پلی فود- بیرون بر خواهران'],
+    ['28','رستوران پلی فود- خواهران'],
+    ['14','رستوران پلی‌فود- برادران'],
+    ['30','رستوران کلانا klana'],
+    ['1','سلف برادران دانشگاه (وعده ناهار: سلف ترنج  وعده شام: سلف مشاهیر)'],
+    ['18','سلف بیرون بر برادران (ضلع غربی دانشکده نساجی)'],
+    ['19','سلف بیرون بر خواهران (جنب سلف مشاهیر)'],
+    ['4','سلف خوابگاه موقوفه ناصرالاسلامی'],
+    ['5','سلف خواهران دانشگاه (وعده ناهار: سلف مشاهیر)'],
+    ['22','سلف خواهران نفت'],
+    ['3','سلف شام خوابگاه برادران'],
+    ['9','سلف شام خوابگاه خواهران'],
+    ['2','کلین فود Clean food']
+  ].map(([id,name])=>[nameKey(name),id]));
+  for(const [id,v] of Object.entries(vendorCatalog))aliases.set(nameKey(v.name),id);
   const uniqueOptions=new Map();
   for(const o of restaurantSelect.options){
-    const id=optionId(o), name=clean(o.textContent);
-    if(usable(o) && !uniqueOptions.has(id))
-      uniqueOptions.set(id,{id,name});
+    const value=optionId(o), name=clean(o.textContent);
+    if(usable(o) && opaque(o)===tokenMode && !uniqueOptions.has(value))
+      uniqueOptions.set(value,{value,name});
   }
   const availableOptions=[...uniqueOptions.values()];
-  const vendors=availableOptions.map(({id,name})=>({id,name,key:vendorCatalog[id]?.key || 'aut_'+id}));
+  const candidates=[];
+  for(const {value,name} of availableOptions){
+    if(tokenMode && nameKey(name).includes('دیلیمارکت'))continue; // breakfast shop is outside lunch/dinner scope
+    const id=tokenMode?(aliases.get(nameKey(name))||'n'+await fingerprint(name)):value;
+    candidates.push({id,name,key:vendorCatalog[id]?.key || (tokenMode?'aut_name_'+id.slice(1):'aut_'+id),value});
+  }
+  // Never attach two different options to the same local restaurant identity.
+  const vendors=candidates.filter(v=>candidates.filter(o=>o.key===v.key).length===1);
   if(!vendors.length && !request) throw Error('MENU_VENDOR');
-  if(!vendors.length) throw new Error('فهرست رستوران‌های گروه فعلی هنوز بارگذاری نشده است. چند ثانیه صبر کن و صفحه رزرو را دوباره باز کن.');
+  if(!vendors.length) throw Error('فهرست رستوران‌های گروه فعلی هنوز بارگذاری نشده است.');
+  const groupName=clean(personGroup.selectedOptions?.[0]?.textContent || [...(personGroup.options||[])].find(o=>o.value===personGroup.value)?.textContent);
+  const wallet=document.querySelector('#EWalletId');
+  if(tokenMode && !groupName)throw Error('MENU_GROUP');
   const result = {
     platform:'aut_food', page_url:location.origin + location.pathname, page_title:'سامانه تغذیه AUT',
     captured_at:new Date().toISOString(), items:[], venues_checked:[], venue_errors:[], week_ranges:[],
-    range_start:'',range_end:'', preview_text:'', person_group_id:String(personGroup.value),
-    wallet_id:String(document.querySelector('#EWalletId')?.value || '1')
+    range_start:'',range_end:'', preview_text:'', person_group_id:tokenMode?'g'+await fingerprint(groupName):String(personGroup.value),
+    wallet_id:tokenMode?'w'+await fingerprint(wallet?.selectedOptions?.[0]?.textContent || 'کیف پول تغذیه'):String(wallet?.value || '1'),
+    protocol:tokenMode?'token':'legacy'
   };
   const endpoints = [
     {key:'current',label:'هفته جاری',path:'/Reserves/GetCurrentReservePage'},
@@ -150,13 +190,13 @@
           restaurant_key:vendor.key, restaurant_id:vendor.id,
           restaurant_name:vendor.name, meal_site:mealSite,
           food_name:foodName, price_value:priceValue, price_label:priceLabel,
-          is_reserved:isReserved, is_selectable:!!input&&!input.disabled,
+          is_reserved:isReserved, is_selectable:!!input&&!input.disabled&&(!tokenMode||opaque({value:input.getAttribute('data-food-token')})),
           // Reservation item identifiers are not authentication data. Cookies and tokens are never read.
-          reservation_id:input?.id ? input.id.split('---')[0] : '',
+          reservation_id:!tokenMode && input?.id ? input.id.split('---')[0] : '',
           data_precount:Number(input?.getAttribute('data-precount')||0)||0,
-          data_food_options:input?.getAttribute('data-food-options')||'',
+          data_food_options:tokenMode?(food.querySelector('.foodOptionCheckBox')?'manual':''):(input?.getAttribute('data-food-options')||''),
           diet_active:doc.getElementById?.('dietTypeSelect--'+(input?.getAttribute('data-diet-food')||'').split('---')[1])?.value==='diet',
-          diet_food_id:input?.getAttribute('data-diet-food')||'',
+          diet_food_id:tokenMode?'':(input?.getAttribute('data-diet-food')||''),
           week_label:weekLabel
         });
       }
@@ -249,9 +289,9 @@
   if(request) return submitFoodReservationsOnPortal(request);
   // Only menu reads share this small pool. Reservation writes stay sequential.
   const queue=vendors.slice();
-  result.accessible_venues=vendors.filter(v=>availableOptions.some(x=>x.id===v.id)).map(v=>v.key);
+  result.accessible_venues=vendors.map(v=>v.key);
   async function loadVendor(vendor){
-    const option=availableOptions.find(x=>x.id===vendor.id);
+    const option=availableOptions.find(x=>x.value===vendor.value);
     if(!option){
       result.venue_errors.push({restaurant_key:vendor.key,unavailable:true,error:`این رستوران در فهرست قابل‌دسترسی حساب فعلی نیست (${vendor.name}).`});
       return;
@@ -259,7 +299,9 @@
     let venueOk=false;
     for(const week of endpoints){
       try{
-        const body=new URLSearchParams({personGroupId:String(personGroup.value),restId:vendor.id,isKiosk:'false'});
+        const body=new URLSearchParams(tokenMode?
+          {personGroupToken:String(personGroup.value),restaurantToken:vendor.value,isKiosk:'false'}:
+          {personGroupId:String(personGroup.value),restId:vendor.id,isKiosk:'false'});
         const readMenu=()=>fetch(new URL(week.path,location.origin).href,{
           method:'POST',credentials:'include',redirect:'follow',
           headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},
@@ -288,7 +330,9 @@
           throw new Error('تاریخ‌های این هفته در پاسخ سامانه پیدا نشد.');
         }
       }catch(error){
-        result.venue_errors.push({restaurant_key:vendor.key,week_key:week.key,error:`${week.label}: ${String(error?.message||error).slice(0,180)}`});
+        const message=String(error?.message||error);
+        const safe=tokenMode&&!/^(پاسخ سامانه [0-9]{3}|نشست ورود معتبر نیست؛ دوباره در سامانه غذا وارد شو\.|ساختار منوی رستوران در پاسخ سامانه پیدا نشد\.|غذایی خوانده نشد؛ منوی قبلی حفظ شد\.|تاریخ‌های این هفته در پاسخ سامانه پیدا نشد\.|عنوان غذا خوانده نشد\.)$/.test(message)?'دریافت منو ناموفق بود.':message.slice(0,180);
+        result.venue_errors.push({restaurant_key:vendor.key,week_key:week.key,error:`${week.label}: ${safe}`});
       }
     }
     if(venueOk) result.venues_checked.push(vendor.key);
@@ -296,7 +340,7 @@
   async function worker(){
     while(queue.length)await loadVendor(queue.shift());
   }
-  await Promise.all(Array.from({length:Math.min(3,queue.length)},worker));
+  await Promise.all(Array.from({length:Math.min(tokenMode?1:3,queue.length)},worker));
   const order=new Map(vendors.map((v,i)=>[v.key,i]));
   for(const list of [result.items,result.week_ranges,result.venue_errors])list.sort((a,b)=>order.get(a.restaurant_key)-order.get(b.restaurant_key));
   const unique=new Map();

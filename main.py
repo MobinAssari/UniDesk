@@ -194,6 +194,7 @@ class FoodMenuImportIn(BaseModel):
     range_end: str = ""
     person_group_id: str = ""
     wallet_id: str = "1"
+    protocol: str = "legacy"
 
 class FoodSelectionIn(BaseModel):
     service_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -1012,9 +1013,10 @@ def _save_menu(payload: FoodMenuImportIn):
     added = 0
     official_count = 0
     # Store non-secret selectors used for later reservation requests. No login/session data is saved.
-    if payload.person_group_id and str(payload.person_group_id).isdigit():
+    set_setting("food_portal_protocol", "token" if payload.protocol == "token" else "legacy")
+    if re.fullmatch(r"(?:[0-9]{1,20}|g[a-f0-9]{16})", payload.person_group_id):
         set_setting("food_person_group_id", str(payload.person_group_id)[:20])
-    if payload.wallet_id and str(payload.wallet_id).isdigit():
+    if re.fullmatch(r"(?:[0-9]{1,20}|w[a-f0-9]{16})", payload.wallet_id):
         set_setting("food_wallet_id", str(payload.wallet_id)[:20])
     with db() as conn:
         # Delete only date ranges that were successfully read for a specific restaurant.
@@ -1203,6 +1205,8 @@ def apply_food_change(payload: FoodChange):
     if payload.service_date < today.isoformat() or start not in (current,current+timedelta(days=7)):
         raise HTTPException(409,"این تاریخ در بازهٔ رزرو نیست.")
     with observe("change") as metric, _food_change():
+        if get_setting("food_portal_protocol") == "token":
+            raise HTTPException(409,"سامانه دانشگاه فرایند تأیید رزرو را تغییر داده است. برای ثبت یا تغییر رزرو فعلاً از «باز کردن تغذیه» استفاده کن.")
         with db() as conn:
             selected = conn.execute("SELECT * FROM food_selections WHERE service_date=? AND meal_type=? AND is_official_reserved=1",key).fetchone()
             rows = conn.execute("""SELECT * FROM food_menu_items WHERE service_date=? AND meal_type=?
@@ -1335,7 +1339,9 @@ def food_registration_preview():
     for row in rows:
         x=dict(row)
         reason=""
-        if synced is not None and x["item_ref"] not in synced:
+        if get_setting("food_portal_protocol") == "token":
+            reason="سامانه دانشگاه فرایند تأیید رزرو را تغییر داده است. برای ثبت یا تغییر رزرو فعلاً از «باز کردن تغذیه» استفاده کن."
+        elif synced is not None and x["item_ref"] not in synced:
             reason="بعد از تغییر اطلاعات ورود، منوی این وعده را از دانشگاه دوباره بگیر."
         elif not x.get("restaurant_id") or not x.get("reservation_id"):
             reason="شناسه رزرو این غذا در آخرین همگام‌سازی موجود نیست؛ منوی همین هفته را دوباره از دانشگاه دریافت کن."
@@ -1491,6 +1497,7 @@ def _refresh_menu():
                 if (x["restaurant_key"],x["service_date"],x["reservation_id"]) in loaded]
         set_setting("account_menu_refs",json.dumps(refs))
         set_setting("last_sync_food", str(int(time.time())))
+        result["manual_reservation"] = menu.protocol == "token"
         result["accessible_venues"] = menu.accessible_venues
         result["fresh_errors"] = menu.venue_errors
         notifications.safe(notifications.menu,result)
@@ -1508,6 +1515,8 @@ class ConfirmFood(BaseModel):
 @app.post("/api/food/confirm")
 def confirm_food(payload: ConfirmFood):
     with observe("book") as metric, _food_change():
+        if get_setting("food_portal_protocol") == "token":
+            raise HTTPException(409,"سامانه دانشگاه فرایند تأیید رزرو را تغییر داده است. برای ثبت یا تغییر رزرو فعلاً از «باز کردن تغذیه» استفاده کن.")
         rows = [x for x in food_registration_preview()["items"] if x["item_ref"] in payload.refs]
         if len(rows) != len(payload.refs) or any(
             not x["ready"] or str(_food_week_start(x["service_date"])) != payload.week
