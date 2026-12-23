@@ -9,7 +9,7 @@
     const busy=loader && getComputedStyle(loader).display!=='none' &&
       getComputedStyle(loader).visibility!=='hidden' && loader.getClientRects?.().length!==0;
     const ready=group?.value && group.value!=='0' && select?.options &&
-      [...select.options].some(o=>o.value && o.value!=='0' && o.textContent?.trim());
+      [...select.options].some(o=>!o.disabled && /^[1-9۱-۹١-٩][0-9۰-۹٠-٩]{0,8}$/.test(String(o.value).trim()) && o.textContent?.trim());
     return {group,select,busy,ready};
   };
   let state=snapshot();
@@ -66,13 +66,15 @@
     '9':{key:'sisters_dorm_dinner',name:'سلف شام خوابگاه خواهران'},
     '2':{key:'clean_food',name:'کلین فود (Clean Food)'}
   };
-  const availableOptions = [...restaurantSelect.options]
-    .map(o=>({id:String(o.value),name:clean(o.textContent)}))
-    .filter(o=>o.id && o.id!=='0' && o.name);
-  const vendors = availableOptions
-    .filter(option=>vendorCatalog[option.id])
-    .map(option=>({...vendorCatalog[option.id],id:option.id,name:option.name || vendorCatalog[option.id].name}));
-  const unsupportedOptions = availableOptions.filter(option=>!vendorCatalog[option.id] && option.id!=='20');
+  const optionId=o=>ascii(o.value).trim();
+  const uniqueOptions=new Map();
+  for(const o of restaurantSelect.options){
+    const id=optionId(o), name=clean(o.textContent);
+    if(!o.disabled && /^[1-9][0-9]{0,8}$/.test(id) && name && !uniqueOptions.has(id))
+      uniqueOptions.set(id,{id,name});
+  }
+  const availableOptions=[...uniqueOptions.values()];
+  const vendors=availableOptions.map(({id,name})=>({id,name,key:vendorCatalog[id]?.key || 'aut_'+id}));
   if(!vendors.length && !request) throw Error('MENU_VENDOR');
   if(!vendors.length) throw new Error('فهرست رستوران‌های گروه فعلی هنوز بارگذاری نشده است. چند ثانیه صبر کن و صفحه رزرو را دوباره باز کن.');
   const result = {
@@ -291,7 +293,6 @@
   const currentVenues=new Set(result.week_ranges.filter(x=>x.week_key==='current').map(x=>x.restaurant_key)).size;
   const nextVenues=new Set(result.week_ranges.filter(x=>x.week_key==='next').map(x=>x.restaurant_key)).size;
   result.preview_text=`${result.items.length} گزینه غذا دریافت شد؛ ${lunch} ناهار و ${dinner} شام. هفته جاری: ${currentVenues} رستوران؛ هفته بعد: ${nextVenues} رستوران. منوی هر دو هفته جداگانه ذخیره می‌شود.`;
-  if(unsupportedOptions.length) result.venue_errors.push({restaurant_key:'unknown',error:`شناسه‌های تعریف‌نشده در UniDesk: ${unsupportedOptions.map(x=>`${x.id} (${x.name})`).join('، ')}`});
   if(!result.items.length && !result.venues_checked.length) throw new Error(result.venue_errors.map(x=>x.error).join(' | ')||'هیچ منویی دریافت نشد.');
   return result;
 
@@ -304,13 +305,7 @@ async function submitFoodReservationsOnPortal(payload) {
     ...x, success: false, message: x.reason || 'این انتخاب آماده ثبت نیست.'
   })) : [];
   const results = [];
-  const allowedRestaurantIds = {
-    polyfood_brothers2:'15', polyfood_takeaway:'23', polyfood_sisters_takeaway:'29',
-    polyfood_sisters:'28', polyfood:'14', klana:'30', toranj:'1',
-    brothers_west_takeaway:'18', sisters_takeaway:'19', naser:'4',
-    sisters_university:'5', sisters_naft:'22', brothers_dorm_dinner:'3',
-    sisters_dorm_dinner:'9', clean_food:'2'
-  };
+  const allowedRestaurantIds = new Map(vendors.map(v=>[v.key,v.id]));
   const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
 
   const fail = (item, message) => results.push({
@@ -342,7 +337,7 @@ async function submitFoodReservationsOnPortal(payload) {
   }
   const currentGroup = String(document.querySelector('#PersonGroup')?.value || '');
   const currentWallet = String(document.querySelector('#EWalletId')?.value || '1');
-  const activeRestaurantIds = new Set([...document.querySelector('#Restaurant').options].map(option => String(option.value)) );
+  const activeRestaurantIds = new Set([...document.querySelector('#Restaurant').options].filter(o=>!o.disabled).map(optionId) );
   if (currentGroup !== personGroupId) {
     reservations.forEach(item => fail(item, 'گروه فعال سامانه با گروهی که منو از آن دریافت شده یکسان نیست؛ گروه را در سامانه انتخاب و منو را دوباره همگام‌سازی کن.'));
     return { results, blocked };
@@ -355,7 +350,7 @@ async function submitFoodReservationsOnPortal(payload) {
   const groups = new Map();
   for (const item of reservations) {
     const restId = String(item.restaurant_id || '');
-    if (allowedRestaurantIds[item.restaurant_key] !== restId) {
+    if (allowedRestaurantIds.get(item.restaurant_key) !== restId) {
       fail(item, 'شناسه رستوران با فهرست واقعی UniDesk تطبیق ندارد؛ منو را دوباره همگام‌سازی کن.');
       continue;
     }

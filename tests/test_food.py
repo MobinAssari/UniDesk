@@ -38,6 +38,27 @@ class Planner(unittest.TestCase):
         m.save_food_selection(m.FoodSelectionIn(service_date=self.day,meal_type='lunch',item_ref=ref))
         return m.ConfirmFood(week=self.day,group='3',wallet='1',refs=[ref])
 
+    def test_live_vendor(self):
+        day=self.day
+        key='aut_47'
+        data=dict(page_url='https://food.aut.ac.ir/Reserves',person_group_id='3',
+            items=[dict(service_date=day,meal_type='lunch',restaurant_key=key,
+                restaurant_id='47',restaurant_name='سلف جدید',food_name='عدس پلو',
+                price_value=350000,price_label='350000',reservation_id='testreservation123',is_selectable=True)],
+            week_ranges=[dict(restaurant_key=key,range_start=day,range_end=day,week_key='next')])
+        with patch.object(m.university_sync.university,'run',return_value=data):
+            menu,_=m.university_sync.menu(m.FoodMenuImportIn,m.FOOD_RESTAURANT_IDS)
+            m._save_menu(menu)
+            self.assertEqual(m.get_food_menu()['venues'][key],'سلف جدید')
+            self.assertIn(key,m.get_food_preferences()['visible_venues'])
+            self.plan(key)
+            m.put_food_preferences(m.FoodPreferencesIn(visible_venues=['toranj']))
+            self.assertNotIn(key,m.get_food_preferences()['visible_venues'])
+            data['items'][0]['restaurant_id']='1'
+            with self.assertRaises(m.HTTPException):
+                m.university_sync.menu(m.FoodMenuImportIn,m.FOOD_RESTAURANT_IDS)
+        self.assertIsNone(m.university_sync.restaurant_id('aut_1',m.FOOD_RESTAURANT_IDS))
+
     def test_partial(self):
         self.menu(reserved=True)
         self.menu('polyfood')

@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import HTTPException
 from pydantic import ValidationError
 import university
+import re
 
 
 def parse(model, data, message):
@@ -35,11 +36,22 @@ def courses(model, guided=False):
     return snapshot, complete, bool(data.get('incomplete'))
 
 
+def restaurant_id(key, catalog):
+    if not isinstance(key, str):
+        return None
+    if key in catalog:
+        return catalog[key]
+    match = re.fullmatch(r'aut_([1-9][0-9]{0,8})', key)
+    if match and match[1] not in catalog.values():
+        return match[1]
+    return None
+
+
 def menu(model, restaurant_ids):
     data = university.run(lambda: university.read(university.FOOD))
     message = 'منوی معتبر دریافت نشد. منوی قبلی حفظ شد. گروه و رستوران را در سامانهٔ تغذیه بررسی کن.'
     snapshot = parse(model, data, message)
-    if not snapshot.week_ranges or not snapshot.items or len(snapshot.items)>3000 or len(snapshot.week_ranges)>32:
+    if not snapshot.week_ranges or not snapshot.items or len(snapshot.items)>3000 or len(snapshot.week_ranges)>64:
         raise HTTPException(422, message)
     accepted, items, errors = [], [], list(snapshot.venue_errors)
     for period in snapshot.week_ranges:
@@ -47,11 +59,11 @@ def menu(model, restaurant_ids):
         week = period.get('week_key')
         try:
             start, end = (date.fromisoformat(period[k]) for k in ('range_start','range_end'))
-            if not isinstance(key,str) or key not in restaurant_ids or week not in ('current','next') or not 0 <= (end-start).days <= 8:
+            if not isinstance(key,str) or not restaurant_id(key, restaurant_ids) or week not in ('current','next') or not 0 <= (end-start).days <= 8:
                 raise ValueError
             rows = [r for r in snapshot.items if r.get('restaurant_key')==key and
                     start <= date.fromisoformat(r['service_date']) <= end]
-            if not rows or any(not valid_row(r,restaurant_ids[key]) for r in rows):
+            if not rows or any(not valid_row(r,restaurant_id(key, restaurant_ids)) for r in rows):
                 raise ValueError
             if any(p['restaurant_key']==key and (p['week_key']==week or
                    p['range_start']<=end.isoformat() and p['range_end']>=start.isoformat()) for p in accepted):

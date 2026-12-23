@@ -185,6 +185,10 @@ async function loadFoodData(){
   try{
     const data=await api('/api/food/menu');
     state.foodItems=data.items||[];
+    for(let i=foodVenueOrder.length-1;i>=0;i--)
+      if(foodVenueOrder[i].key.startsWith('aut_'))foodVenueOrder.splice(i,1);
+    for(const [key,name] of Object.entries(data.venues||{}))
+      if(/^aut_[1-9][0-9]{0,8}$/.test(key))foodVenueOrder.push({key,name});
     state.changes=data.changes||[];
     state.foodSelections=data.selections||[];
     state.foodSyncs=data.syncs||[];

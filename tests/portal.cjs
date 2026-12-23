@@ -33,6 +33,15 @@ global.DOMParser=class {
   setTimeout(()=>{fields['#Restaurant']=saved},20);
   assert.equal((await portal(null)).items.length,2);
   assert.equal(posts,0);
+  fields['#Restaurant']={options:[{value:'۴۷',textContent:'جدید'},{value:'47',textContent:'جدید'}]};
+  const dynamic=await portal(null);
+  assert.equal(dynamic.items.length,2);
+  assert.equal(dynamic.items[0].restaurant_key,'aut_47');
+  assert.equal(dynamic.items[0].restaurant_id,'47');
+  fields['#Restaurant']=saved;
+  const stale={...dynamic.items[0],person_group_id:'3',wallet_id:'1',week_endpoint:'current'};
+  assert.equal((await portal({reservations:[stale]})).results[0].success,false);
+  assert.equal(posts,0);
   const old=fields['#Restaurant'].options;
   fields['#Restaurant'].options=['1','3','4','5','14','15'].map(value=>({value,textContent:'سلف '+value}));
   let live=0,max=0,calls=0;

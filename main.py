@@ -901,7 +901,7 @@ def get_food_menu():
         {**week, "dates_count": len(week["dates"]), "dates": sorted(week["dates"])}
         for _, week in sorted(grouped.items())
     ]
-    return {"items": items, "selections": selections, "changes":changes, "syncs": syncs, "venues": FOOD_VENUES, "available_weeks": available_weeks}
+    return {"items": items, "selections": selections, "changes":changes, "syncs": syncs, "venues": {**FOOD_VENUES, **{i["restaurant_key"]: i["restaurant_name"] for i in items if i["restaurant_key"].startswith("aut_")}}, "available_weeks": available_weeks}
 
 
 def _save_menu(payload: FoodMenuImportIn):
@@ -909,10 +909,16 @@ def _save_menu(payload: FoodMenuImportIn):
     if payload.platform != "aut_food" or page.scheme != "https" or page.hostname != "food.aut.ac.ir":
         raise HTTPException(400, "صفحه سامانه تغذیه دانشگاه شناسایی نشد")
 
-    allowed_venues = set(FOOD_VENUES)
+    venue_names = dict(FOOD_VENUES)
+    for row in payload.items:
+        key = row.get("restaurant_key")
+        expected = university_sync.restaurant_id(key, FOOD_RESTAURANT_IDS)
+        if expected and expected == str(row.get("restaurant_id")):
+            venue_names.setdefault(key, str(row.get("restaurant_name") or key)[:120])
+    allowed_venues = set(venue_names)
     checked = [v for v in payload.venues_checked if v in allowed_venues]
     successful_ranges: list[dict[str, str]] = []
-    for candidate in payload.week_ranges[:32]:
+    for candidate in payload.week_ranges[:64]:
         venue = str(candidate.get("restaurant_key") or "").strip()
         start = str(candidate.get("range_start") or "").strip()
         end = str(candidate.get("range_end") or "").strip()
@@ -950,7 +956,7 @@ def _save_menu(payload: FoodMenuImportIn):
         food_name = re.sub(r"\s+", " ", str(item.get("food_name") or "")).strip()[:220]
         if meal_type not in {"lunch", "dinner"} or restaurant_key not in allowed_venues or not food_name:
             continue
-        if str(item.get("restaurant_id") or "").strip() != FOOD_RESTAURANT_IDS.get(restaurant_key):
+        if str(item.get("restaurant_id") or "").strip() != university_sync.restaurant_id(restaurant_key, FOOD_RESTAURANT_IDS):
             invalid_restaurant_keys.add(restaurant_key)
             continue
         if successful_ranges and not any(
@@ -966,7 +972,7 @@ def _save_menu(payload: FoodMenuImportIn):
             "service_date": service_date,
             "meal_type": meal_type,
             "restaurant_key": restaurant_key,
-            "restaurant_name": re.sub(r"\s+", " ", str(item.get("restaurant_name") or FOOD_VENUES[restaurant_key])).strip()[:180] or FOOD_VENUES[restaurant_key],
+            "restaurant_name": re.sub(r"\s+", " ", str(item.get("restaurant_name") or venue_names[restaurant_key])).strip()[:180] or venue_names[restaurant_key],
             "meal_site": re.sub(r"\s+", " ", str(item.get("meal_site") or "")).strip()[:100],
             "restaurant_id": str(item.get("restaurant_id") or "")[:20],
             "food_name": food_name,
@@ -1260,6 +1266,14 @@ def delete_food_selection(service_date: str, meal_type: str):
     return {"ok": True}
 
 
+def _extra_venues():
+    with db() as conn:
+        return [r["restaurant_key"] for r in conn.execute(
+            "SELECT DISTINCT restaurant_key FROM food_menu_items ORDER BY restaurant_key")
+            if r["restaurant_key"].startswith("aut_") and
+            university_sync.restaurant_id(r["restaurant_key"], FOOD_RESTAURANT_IDS)]
+
+
 @app.get("/api/food/preferences")
 def get_food_preferences():
     try:
@@ -1268,7 +1282,10 @@ def get_food_preferences():
         venues = None
     if not isinstance(venues, list):
         venues = list(FOOD_VENUES.keys())
-    venues = [v for v in venues if v in FOOD_VENUES]
+    extra = _extra_venues()
+    venues = [v for v in venues if v in FOOD_VENUES or v in extra]
+    known = json.loads(get_setting("food_known_extra") or "[]")
+    venues.extend(v for v in extra if v not in known and v not in venues)
     # Expand older saved views to the full AUT restaurant catalog once.
     # Existing preferences are preserved; newly-supported locations are appended.
     if get_setting("food_venue_catalog_version") != "3":
@@ -1282,10 +1299,12 @@ def get_food_preferences():
 
 @app.put("/api/food/preferences")
 def put_food_preferences(payload: FoodPreferencesIn):
-    venues = list(dict.fromkeys(v for v in payload.visible_venues if v in FOOD_VENUES))
+    extra = _extra_venues()
+    venues = list(dict.fromkeys(v for v in payload.visible_venues if v in FOOD_VENUES or v in extra))
     if not venues:
         raise HTTPException(400, "حداقل یک رستوران را برای نمایش انتخاب کن")
     set_setting("food_visible_venues", json.dumps(venues, ensure_ascii=False))
+    set_setting("food_known_extra", json.dumps(extra))
     return {"visible_venues": venues}
 
 
