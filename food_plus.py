@@ -199,13 +199,9 @@ def run(manual:bool=False):
         if not account.read(): return {'skipped':True,'message':'اتصال دانشگاه فعال نیست.'}
         if not manual and time.time()-int(base.get_setting(LAST,'0'))<1800: return {'skipped':True,'message':'هنوز زمان اجرای بعدی نیست.'}
         base.set_setting(LAST,str(int(time.time())))
-        if base.get_setting("food_portal_protocol") == "token":
-            return log("skipped","ثبت خودکار با فرایند جدید دانشگاه فعال نیست. رزرو را در سامانه تغذیه انجام بده.")
         staged=[]; attempted=False
         try:
             result=base.sync_food(auto=False)
-            if result.get("manual_reservation"):
-                return log("skipped","ثبت خودکار با فرایند جدید دانشگاه فعال نیست.")
             # A partial import cannot safely rule out reservations at a missing venue.
             if not complete_menu(result,p):
                 return log('skipped','منوی کامل دو هفته دریافت نشد؛ هیچ رزروی ارسال نشد.')

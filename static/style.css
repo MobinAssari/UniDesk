@@ -1266,3 +1266,9 @@ button, input, select, textarea { font: inherit; }
   --ud-fff: #262626;
   --ud-ffffff03: #26262603;
 }
+
+#foodCaptcha:not([hidden]){display:flex;flex-direction:column;gap:12px;margin-top:12px;text-align:right}
+#foodCaptcha img{max-width:100%;height:auto;align-self:center;background:#fff;border-radius:8px}
+#foodCaptchaCode{width:100%;box-sizing:border-box;font:inherit;letter-spacing:.3em;text-align:center;padding:12px}
+#foodCaptchaStatus{margin:0;color:var(--ud-c1cee1,#c1cee1);min-height:1em}
+.captcha-actions{display:flex;gap:10px;justify-content:center}

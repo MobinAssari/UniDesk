@@ -54,7 +54,7 @@
   }
 
   const tokenMode=opaque(personGroup);
-  if(request && (tokenMode || document.querySelector('#reservationCaptchaDialog')))
+  if(request && !request.tokenStage && (tokenMode || document.querySelector('#reservationCaptchaDialog')))
     throw Error('MENU_MANUAL_RESERVE');
   const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const jalaliToGregorian = (raw) => {
@@ -197,12 +197,88 @@
           data_food_options:tokenMode?(food.querySelector('.foodOptionCheckBox')?'manual':''):(input?.getAttribute('data-food-options')||''),
           diet_active:doc.getElementById?.('dietTypeSelect--'+(input?.getAttribute('data-diet-food')||'').split('---')[1])?.value==='diet',
           diet_food_id:tokenMode?'':(input?.getAttribute('data-diet-food')||''),
+          ...(request?.tokenStage?{dom_id:input?.id||'', has_diet:input?.getAttribute('data-prediet')==='true'||!!food.querySelector('.dietTypeSelect')}:{}),
           week_label:weekLabel
         });
       }
     }
     return {rows,dateKeys:[...new Set(dateKeys)].sort()};
   };
+
+
+  // Token-mode writes use the university's own registered UI handler (including its
+  // PrepareReservation, CAPTCHA and SaveReservations flow). This stage only reads
+  // and selects verified checkboxes. No token, HTML or CAPTCHA secret is returned.
+  async function stageToken({rows,verify=false}){
+    if(!tokenMode || !Array.isArray(rows) || !rows.length || rows.length>14)
+      throw Error('TOKEN_STAGE');
+    const first=rows[0], vendor=vendors.find(v=>v.key===first.restaurant_key && v.id===first.restaurant_id);
+    const failed=(item,message)=>({item_ref:item.item_ref,service_date:item.service_date,meal_type:item.meal_type,
+      food_name:item.food_name,success:false,message});
+    const passed=(item,message)=>({...failed(item,message),success:true});
+    const stop=message=>({ready:[],results:rows.map(x=>failed(x,message))});
+    if(!vendor || !['current','next'].includes(first.week_endpoint) ||
+       rows.some(x=>x.restaurant_key!==vendor.key || x.restaurant_id!==vendor.id ||
+        x.week_endpoint!==first.week_endpoint || x.person_group_id!==result.person_group_id ||
+        x.wallet_id!==result.wallet_id) ||
+       new Set(rows.map(x=>x.service_date+'|'+x.meal_type)).size!==rows.length)
+      return stop('گروه، کیف پول، وعده یا رستوران تغییر کرده است. منو را دوباره بگیر.');
+    const endpoint=endpoints.find(x=>x.key===first.week_endpoint);
+    const body=new URLSearchParams({personGroupToken:String(personGroup.value),restaurantToken:vendor.value,isKiosk:'false'});
+    const response=await fetch(new URL(endpoint.path,location.origin).href,{
+      method:'POST',credentials:'include',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),
+      headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},
+      body:body.toString()
+    });
+    if(!response.ok)return stop('خواندن منوی تازه دانشگاه ناموفق بود.');
+    const html=await response.text();
+    const fresh=parseMenuHtml(html,vendor,endpoint.label).rows;
+    const pending=[],results=[];
+    for(const item of rows){
+      const matches=fresh.filter(x=>x.service_date===item.service_date && x.meal_type===item.meal_type &&
+        x.food_name===item.food_name && x.price_value===item.price_value && !!x.price_label);
+      if(matches.length!==1){
+        results.push(failed(item,'غذا یا قیمت آن تغییر کرده است. منو را دوباره بگیر.'));continue;
+      }
+      const row=matches[0];
+      if(row.is_reserved){
+        results.push(passed(item,'رزرو در منوی تازه دانشگاه تأیید شد.'));continue;
+      }
+      if(verify){
+        results.push(failed(item,'رزرو در بازخوانی تأیید نشد. وضعیت سامانه را بررسی کن.'));continue;
+      }
+      if(!row.is_selectable || row.data_precount!==0 || row.data_food_options || row.has_diet ||
+        !row.dom_id || fresh.some(x=>x.service_date===item.service_date && x.meal_type===item.meal_type && x.is_reserved)){
+        results.push(failed(item,'مهلت یا شرایط رزرو تغییر کرده است. از صفحه تغذیه بررسی کن.'));continue;
+      }
+      pending.push({item,row});
+    }
+    if(!pending.length)return {ready:[],results};
+    if(typeof window.showReservePage!=='function' || typeof window.getReserveSelections!=='function')
+      return stop('فرم جدید دانشگاه هنوز آماده نیست.');
+    restaurantSelect.value=vendor.value;
+    window.showReservePage(html);
+    const freshWallet=document.querySelector('#EWalletId');
+    if(personGroup.value!==body.get('personGroupToken') || restaurantSelect.value!==vendor.value ||
+       !opaque(freshWallet) || !freshWallet.selectedOptions?.[0]?.textContent ||
+       'w'+await fingerprint(freshWallet.selectedOptions[0].textContent)!==result.wallet_id)
+      return stop('گروه، رستوران یا کیف پول هنگام دریافت منو تغییر کرد.');
+    const selectedTokens=new Set();
+    for(const {row} of pending){
+      const input=document.getElementById(row.dom_id);
+      if(!input || input.disabled || input.checked || !input.closest('.PhoneView') || !opaque({value:input.getAttribute('data-food-token')}))
+        return stop('فرم غذا تغییر کرد؛ هیچ رزروی ارسال نشد.');
+      selectedTokens.add(input.getAttribute('data-food-token'));
+      input.checked=true;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    const picks=window.getReserveSelections();
+    if(selectedTokens.size!==pending.length || !Array.isArray(picks) || picks.length!==pending.length ||
+       picks.some(x=>!selectedTokens.has(x.FoodToken) || Number(x.Count)!==1 || x.IsDiet || (x.OptionIndexes||[]).length))
+      return stop('انتخاب‌های فرم دانشگاه تطبیق نداشت؛ هیچ رزروی ارسال نشد.');
+    return {ready:pending.map(x=>x.item.item_ref),results};
+  }
+  if(request?.tokenStage)return stageToken(request.tokenStage);
 
   // UniDesk uses the two changed checkboxes from the same AUT form in one POST.
   async function replaceMeal({old, next, week, allowTwoSteps}) {

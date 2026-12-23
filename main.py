@@ -27,7 +27,7 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".md", ".html", ".htm", 
 RELEVANT_TERMS = ["تمرین", "تکلیف", "پروژه", "ددلاین", "deadline", "تحویل", "ارائه", "کلاس", "امتحان", "کوییز", "quiz", "assignment", "موعد", "جلسه", "لغو", "تعویق"]
 APP_VERSION = (BASE_DIR / "static/version.txt").read_text(encoding="ascii").strip()
 import dishes
-import auth, account, university, storage, management, mailer, time
+import auth, account, university, storage, management, mailer, time, food_booking_jobs
 from storage import db, files, identity
 from fastapi import Request
 from contextlib import contextmanager
@@ -1339,12 +1339,13 @@ def food_registration_preview():
     for row in rows:
         x=dict(row)
         reason=""
-        if get_setting("food_portal_protocol") == "token":
-            reason="سامانه دانشگاه فرایند تأیید رزرو را تغییر داده است. برای ثبت یا تغییر رزرو فعلاً از «باز کردن تغذیه» استفاده کن."
-        elif synced is not None and x["item_ref"] not in synced:
+        token_portal = get_setting("food_portal_protocol") == "token"
+        if synced is not None and x["item_ref"] not in synced:
             reason="بعد از تغییر اطلاعات ورود، منوی این وعده را از دانشگاه دوباره بگیر."
-        elif not x.get("restaurant_id") or not x.get("reservation_id"):
+        elif not x.get("restaurant_id") or (not token_portal and not x.get("reservation_id")):
             reason="شناسه رزرو این غذا در آخرین همگام‌سازی موجود نیست؛ منوی همین هفته را دوباره از دانشگاه دریافت کن."
+        elif token_portal and (not re.fullmatch(r"g[0-9a-f]{16}", x.get("menu_person_group_id") or "") or not re.fullmatch(r"w[0-9a-f]{16}", x.get("menu_wallet_id") or "")):
+            reason="گروه یا کیف پول جدید هنوز همگام نشده است. منو را دوباره بگیر."
         elif not x.get("price_label") or not x.get("price_value"):
             reason="مبلغ مشخص نیست. منو را دوباره بگیر یا از سامانه ثبت کن."
         elif not x.get("is_selectable"):
@@ -1497,7 +1498,7 @@ def _refresh_menu():
                 if (x["restaurant_key"],x["service_date"],x["reservation_id"]) in loaded]
         set_setting("account_menu_refs",json.dumps(refs))
         set_setting("last_sync_food", str(int(time.time())))
-        result["manual_reservation"] = menu.protocol == "token"
+        result["captcha_possible"] = menu.protocol == "token"
         result["accessible_venues"] = menu.accessible_venues
         result["fresh_errors"] = menu.venue_errors
         notifications.safe(notifications.menu,result)
@@ -1514,9 +1515,40 @@ class ConfirmFood(BaseModel):
 
 @app.post("/api/food/confirm")
 def confirm_food(payload: ConfirmFood):
+    return _confirm_food(payload)
+
+
+@app.post("/api/food/confirm/start")
+def start_food_confirm(payload: ConfirmFood):
+    if payload.expected_auto_prices is not None:
+        raise HTTPException(400,"درخواست نامعتبر است.")
+    return food_booking_jobs.start(lambda challenge:_confirm_food(payload,challenge=challenge))
+
+
+@app.post("/api/food/confirm/status")
+def food_confirm_status(payload: dict):
+    return food_booking_jobs.get(payload.get("job")).snapshot()
+
+
+@app.post("/api/food/confirm/answer")
+def food_confirm_answer(payload: dict):
+    if not account.read():
+        raise HTTPException(409,"اتصال دانشگاه قطع شده است.")
+    job=food_booking_jobs.get(payload.get("job"))
+    if not isinstance(payload.get("code"),str):
+        raise HTTPException(422,"کد تأیید را وارد کن.")
+    job.respond(payload.get("challenge_id"),payload["code"])
+    return {"ok":True}
+
+
+@app.post("/api/food/confirm/cancel")
+def food_confirm_cancel(payload: dict):
+    food_booking_jobs.get(payload.get("job")).respond(payload.get("challenge_id"),None)
+    return {"ok":True}
+
+
+def _confirm_food(payload: ConfirmFood,challenge=None):
     with observe("book") as metric, _food_change():
-        if get_setting("food_portal_protocol") == "token":
-            raise HTTPException(409,"سامانه دانشگاه فرایند تأیید رزرو را تغییر داده است. برای ثبت یا تغییر رزرو فعلاً از «باز کردن تغذیه» استفاده کن.")
         rows = [x for x in food_registration_preview()["items"] if x["item_ref"] in payload.refs]
         if len(rows) != len(payload.refs) or any(
             not x["ready"] or str(_food_week_start(x["service_date"])) != payload.week
@@ -1525,7 +1557,7 @@ def confirm_food(payload: ConfirmFood):
         ):
             raise HTTPException(409, "انتخاب یا شرایط رزرو تغییر کرده است. دوباره مرور کن.")
         food_plus.check_auto_confirmation(payload, rows)
-        result = university.run(lambda: university.read(university.FOOD, {"reservations": rows}))
+        result = university.run(lambda: university.read(university.FOOD, {"reservations": rows}, **({"challenge":challenge} if challenge is not None else {})))
         results = result.get("results", [])
         if sorted(x.get("item_ref","") for x in results) != sorted(payload.refs):
             raise HTTPException(502, "نتیجه کامل دریافت نشد. قبل از تکرار، وضعیت سامانه را همگام کن.")

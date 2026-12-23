@@ -424,7 +424,7 @@ $('foodRefresh').onclick=()=>working('در حال دریافت منوی دو ه�
   $('credit').textContent=data.credit_rial!=null?'اعتبار هنگام دریافت · '+fa(data.credit_rial/10)+' تومان':'';
   const hasOptions=offset=>state.foodItems.some(x=>inWeek(x,foodWeekRange(offset))&&state.foodVisibleVenues.includes(x.restaurant_key)&&!unavailable(x));
   if(!hasOptions(state.foodWeekOffset)&&hasOptions(1-state.foodWeekOffset))state.foodWeekOffset=1-state.foodWeekOffset;
-  return data.message+(data.partial?' دریافت ناقص بود. بازه‌های قبلی را در بخش وضعیت بررسی کن.':'')+(data.manual_reservation?' برای ثبت نهایی از «باز کردن تغذیه» استفاده کن.':'');
+  return data.message+(data.partial?' دریافت ناقص بود. بازه‌های قبلی را در بخش وضعیت بررسی کن.':'');
 });
 $('foodComparison').onclick=e=>{
   const b=e.target.closest('button[data-ref]');if(!b||b.disabled)return;
@@ -490,6 +490,47 @@ $('basket').onclick=e=>{
   const key=e.target.dataset.remove;if(!key)return;
   working('حذف…',async()=>{await api('/api/food/selection/'+key,{method:'DELETE'});await loadFoodData()});
 };
+async function confirmWithChallenge(payload){
+  const {job}=await postLocal('/api/food/confirm/start',payload);
+  const form=$('foodCaptcha'), image=$('foodCaptchaImage'), field=$('foodCaptchaCode');
+  const submit=$('foodCaptchaSubmit'), cancel=$('foodCaptchaCancel'), feedback=$('foodCaptchaStatus');
+  const dialog=$('foodWait'), ring=dialog.querySelector('.wait-ring');
+  let current=null, sending=false;
+  const reset=()=>{
+    form.hidden=true;image.removeAttribute('src');field.value='';feedback.textContent='';
+    submit.disabled=cancel.disabled=false;ring.hidden=false;current=null;
+  };
+  async function respond(path,code){
+    if(sending||!current)return;
+    const challenge_id=current;
+    sending=true;submit.disabled=cancel.disabled=true;
+    try{
+      await postLocal('/api/food/confirm/'+path,{job,challenge_id,...(path==='answer'?{code}:{})});
+      reset();$('waitTitle').textContent='در حال بررسی نتیجه رزرو…';$('waitHelp').textContent='صفحه را نبند.';
+    }catch(e){if(current===challenge_id)feedback.textContent=e.message}
+    finally{sending=false;submit.disabled=cancel.disabled=false}
+  }
+  form.onsubmit=e=>{e.preventDefault();if(!/^[A-Za-z0-9]{6}$/.test(field.value.trim())){feedback.textContent='شش نویسه انگلیسی تصویر را وارد کن.';return;}respond('answer',field.value.trim())};
+  cancel.onclick=()=>respond('cancel');
+  try{
+    while(true){
+      const state=await postLocal('/api/food/confirm/status',{job});
+      if(state.state==='done')return state;
+      if(state.state==='error')throw Error(state.message);
+      if(state.state==='challenge' && !sending && current!==state.challenge_id){
+        if(!/^[A-Za-z0-9+/=]+$/.test(state.image||'')||state.image.length>1000000)throw Error('تصویر کد دانشگاه دریافت نشد.');
+        current=state.challenge_id;ring.hidden=true;form.hidden=false;field.value='';
+        image.src='data:image/png;base64,'+state.image;
+        $('waitTitle').textContent='تأیید رزرو دانشگاه';
+        $('waitHelp').textContent='کد تصویر را وارد کن. رزرو بعد از تأیید به دانشگاه ارسال می‌شود.';
+        $('foodCaptchaVenue').textContent=state.venue+' · '+fa(state.count)+' وعده';
+        feedback.textContent='تا دو دقیقه فرصت داری.';
+        field.focus();
+      }else if(state.state==='running' && current && !sending){reset();$('waitTitle').textContent='در حال بررسی نتیجه رزرو…'}
+      await new Promise(resolve=>setTimeout(resolve,900));
+    }
+  }finally{reset();form.onsubmit=null;cancel.onclick=null;$('waitHelp').textContent='لطفاً صبر کن و صفحه رو نبند یا رفرش نکن.';}
+}
 $('review').onclick=()=>working('بررسی انتخاب‌ها…',async()=>{
   const r=foodWeekRange(state.foodWeekOffset);
   const rows=(await api('/api/food/registration-preview')).items.filter(x=>inWeek(x,r));
@@ -512,7 +553,7 @@ $('review').onclick=()=>working('بررسی انتخاب‌ها…',async()=>{
     $('reviewDialog').close();
     working('در حال ثبت و بررسی '+fa(selected.length)+' وعده در دانشگاه…',async()=>{
       const report=$('foodRegistrationReport');report.textContent='';
-      const data=await postLocal('/api/food/confirm',{week:r.startKey,refs:selected.map(x=>x.item_ref),group:selected[0].person_group_id,wallet:selected[0].wallet_id});
+      const data=await confirmWithChallenge({week:r.startKey,refs:selected.map(x=>x.item_ref),group:selected[0].person_group_id,wallet:selected[0].wallet_id});
       await loadFoodData();
       report.innerHTML=data.results.map(x=>`<p>${x.success?'✓':'⚠'} ${mealTitle(x)} · ${esc(x.food_name)} — ${esc(x.message)}</p>`).join('');
       report.scrollIntoView({block:'center'});
