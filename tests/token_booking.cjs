@@ -34,5 +34,13 @@ global.window={showReservePage:()=>{shown++;selected=makeInput();},getReserveSel
  const notYet=await portal({tokenStage:{rows:[row],verify:true}});assert.equal(notYet.results[0].success,false);assert.equal(shown,1);
  booked=true;const verified=await portal({tokenStage:{rows:[row],verify:true}});assert.equal(verified.results[0].success,true);
  assert.equal(JSON.stringify(verified).includes(token),false);
- assert.equal(shown,1);console.log('Token booking: price changes, official form staging, verified read-back.');
+ window.getReserveSelections=()=>selected.checked?[]:[{FoodToken:token,Count:0,IsDiet:false,OptionIndexes:[]}];
+ const cancel={rows:[row],removeRef:'ref'};
+ assert.deepEqual((await portal({tokenStage:cancel})).ready,['ref']);
+ assert.equal(selected.checked,false);
+ assert.equal((await portal({tokenStage:{...cancel,verify:true}})).results[0].success,false);
+ booked=false;
+ assert.equal((await portal({tokenStage:{...cancel,verify:true}})).results[0].success,true);
+ assert.equal((await portal({tokenStage:cancel})).ready.length,0);
+ assert.equal(shown,2);console.log('Token booking: price changes, official form staging, verified read-back.');
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -184,6 +184,7 @@ const foodMealOrder = ['lunch','dinner'];
 async function loadFoodData(){
   try{
     const data=await api('/api/food/menu');
+    state.tokenEdit=!!data.token_edit;
     state.foodItems=data.items||[];
     for(let i=foodVenueOrder.length-1;i>=0;i--)
       if(foodVenueOrder[i].key.startsWith('aut_'))foodVenueOrder.splice(i,1);
@@ -265,7 +266,7 @@ const inWeek=(x,r)=>x.service_date>=r.startKey && x.service_date<=r.endKey;
 function unavailable(x){
   if(x.service_date<dateKey(tehranCalendarDate()))return 'گذشته';
   if(x.data_food_options)return 'فقط در سامانه';
-  if(!x.is_selectable||!x.reservation_id||!x.price_label||!x.price_value)return 'غیرقابل ثبت';
+  if(!x.is_selectable||(!state.tokenEdit&&!x.reservation_id)||!x.price_label||!x.price_value)return 'غیرقابل ثبت';
   return '';
 }
 function line(x,extra=''){
@@ -363,7 +364,8 @@ function renderFood(){
     const change=(state.changes||[]).find(c=>c.original_ref===x.item_ref);
     if(x.registration_message==='checking_change')return line(x,'وضعیت نامشخص · منو را دوباره بگیر');
     const edit=x.service_date>=dateKey(tehranCalendarDate())?`<button class="text-btn" data-edit="${esc(x.item_ref)}">تغییر غذا</button>`:'';
-    const current=line(x,(x.is_official_reserved?'<strong>✓ قطعی</strong>':`<small>${esc(x.registration_message||'پیش‌نویس')}</small><button class="text-btn" data-remove="${x.service_date}/${x.meal_type}">حذف</button>`)+edit);
+    const cancel=edit&&state.tokenEdit&&x.is_official_reserved&&foodItemByRef(x.item_ref)?.is_selectable?`<button class="text-btn" data-cancel-booking="${esc(x.item_ref)}">لغو رزرو</button>`:'';
+    const current=line(x,(x.is_official_reserved?'<strong>✓ قطعی</strong>':`<small>${esc(x.registration_message||'پیش‌نویس')}</small><button class="text-btn" data-remove="${x.service_date}/${x.meal_type}">حذف</button>`)+edit+cancel);
     const target=change&&foodItemByRef(change.item_ref);
     return current+(change?`<div class="ud-proposal"><b>پیشنهاد قبلی · ${esc(change.food_name)}</b>${esc(change.restaurant_name)} · ${price(change)}<p>هنوز به دانشگاه ارسال نشده است.</p>${target?`<button class="primary" data-portal="${esc(change.item_ref)}">بررسی تغییر</button>`:'منو را دوباره بگیر.'} <button class="text-btn" data-undo="${esc(change.item_ref)}">حذف پیشنهاد</button></div>`:'');
   }).join('')||'<p>از منوی بالا برای هر وعده یک غذا انتخاب کن.</p>';
@@ -440,7 +442,7 @@ function editDish(x){
   const delta=official?x.price_value-old.price_value:0;
   const cost=delta===0?'بدون تغییر قیمت':fa(Math.abs(delta)/10)+(delta>0?' تومان گران‌تر':' تومان ارزان‌تر');
   const unknown=old?.registration_message==='checking_change';
-  const unsupported=official && (unknown || x.data_food_options || !x.price_value || !x.reservation_id);
+  const unsupported=official && (unknown || x.data_food_options || !x.price_value || (!state.tokenEdit && !x.reservation_id));
   $('changeNote').textContent=unknown?'نتیجهٔ قبلی مشخص نیست. منو را دوباره بگیر.':
     unsupported?'این گزینه به بررسی در سامانه نیاز دارد.':
     official?cost+(cross?' · تغییر رستوران دو مرحله دارد. قبل از لغو، هر دو غذا دوباره بررسی می‌شوند.':' · فقط غذای همین وعده جایگزین می‌شود.'):
@@ -456,7 +458,9 @@ function editDish(x){
     $('editMeal').close();
     return working(official?'ثبت و بررسی تغییر در دانشگاه…':'در حال ذخیره…',async()=>{
       let result;
-      try{result=await postLocal(official?'/api/food/apply-change':'/api/food/selection',{service_date:x.service_date,meal_type:x.meal_type,item_ref:x.source_ref,original_ref:old?.item_ref,allow_two_steps:!!(cross&&consent.checked)});}
+      try{result=official&&state.tokenEdit?
+        await confirmWithChallenge({action:'replace',original_ref:old.item_ref,target_ref:x.source_ref,allow_two_steps:!!(cross&&consent.checked)},'/api/food/edit/start'):
+        await postLocal(official?'/api/food/apply-change':'/api/food/selection',{service_date:x.service_date,meal_type:x.meal_type,item_ref:x.source_ref,original_ref:old?.item_ref,allow_two_steps:!!(cross&&consent.checked)});}
       catch(err){
         if(official && err.message==='Not Found')throw Error('سرویس تغییر رزرو در دسترس نیست.');
         throw err;
@@ -475,7 +479,29 @@ function editDish(x){
 }
 $('foodWindow').onclick=()=>window.open('https://food.aut.ac.ir/Reserves','_blank','noopener,noreferrer');
 $('basket').onclick=e=>{
-  const {edit,undo,portal}=e.target.dataset;
+  const {edit,undo,portal,cancelBooking}=e.target.dataset;
+  if(cancelBooking){
+    const row=state.foodSelections.find(x=>x.item_ref===cancelBooking&&x.is_official_reserved);
+    if(!row||foodBusy)return;
+    $('editTitle').textContent='لغو رزرو در دانشگاه';
+    $('changeSummary').innerHTML=line(row,"رزرو فعلی");
+    $('crossNotice').hidden=true;
+    $('changeNote').textContent='ممکن است امکان رزرو دوباره نباشد. پس از لغو، رزرو خودکار این وعده را رد می‌کند.';
+    $('saveMeal').textContent='تأیید لغو رزرو';
+    $('saveMeal').disabled=false;
+    $('saveMeal').onclick=()=>{
+      $('editMeal').close();
+      working('در حال بررسی لغو رزرو…',async()=>{
+        $('foodRegistrationReport').textContent='';
+        try{
+          const result=await confirmWithChallenge({action:'cancel',original_ref:cancelBooking},'/api/food/edit/start');
+          $('credit').textContent='';
+          return result.message;
+        }finally{await loadFoodData()}
+      });
+    };
+    $('editMeal').showModal();return;
+  }
   if(portal)return editDish(foodItemByRef(portal));
   if(undo)return working('حذف پیشنهاد…',async()=>{
     await postLocal('/api/food/discard-change',state.changes.find(x=>x.item_ref===undo));await loadFoodData();
@@ -490,8 +516,8 @@ $('basket').onclick=e=>{
   const key=e.target.dataset.remove;if(!key)return;
   working('حذف…',async()=>{await api('/api/food/selection/'+key,{method:'DELETE'});await loadFoodData()});
 };
-async function confirmWithChallenge(payload){
-  const {job}=await postLocal('/api/food/confirm/start',payload);
+async function confirmWithChallenge(payload,path='/api/food/confirm/start'){
+  const {job}=await postLocal(path,payload);
   const form=$('foodCaptcha'), image=$('foodCaptchaImage'), field=$('foodCaptchaCode');
   const submit=$('foodCaptchaSubmit'), cancel=$('foodCaptchaCancel'), feedback=$('foodCaptchaStatus');
   const dialog=$('foodWait'), ring=dialog.querySelector('.wait-ring');
@@ -523,8 +549,8 @@ async function confirmWithChallenge(payload){
         if(!/^[A-Za-z0-9+/=]+$/.test(state.image||'')||state.image.length>1000000)throw Error('تصویر کد دانشگاه دریافت نشد.');
         current=state.challenge_id;ring.hidden=true;form.hidden=false;field.value='';
         image.src='data:image/png;base64,'+state.image;
-        $('waitTitle').textContent='تأیید رزرو دانشگاه';
-        $('waitHelp').textContent='کد تصویر را وارد کن. رزرو بعد از تأیید به دانشگاه ارسال می‌شود.';
+        $('waitTitle').textContent='تأیید درخواست دانشگاه';
+        $('waitHelp').textContent='برای ارسال درخواست به دانشگاه کد تصویر را وارد کن.';
         $('foodCaptchaVenue').textContent=state.venue+' · '+fa(state.count)+' وعده';
         feedback.textContent='مهلت ورود کد پس از نمایش آن در دانشگاه دو دقیقه است.';
         field.focus();

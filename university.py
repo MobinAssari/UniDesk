@@ -331,7 +331,8 @@ def read(url,payload=None,*,guided=False,challenge=None):
         else:
             raise HTTPException(503,"مرورگر Chromium روی سرور نصب نیست.")
         try:
-            ctx=browser.new_context(timezone_id="Asia/Tehran",**({"viewport":{"width":900,"height":850}} if url==FOOD and payload and "reservations" in payload else {}))
+            editing=url==FOOD and payload and "tokenEdit" in payload
+            ctx=browser.new_context(timezone_id="Asia/Tehran",**({"viewport":{"width":900,"height":850}} if editing or (url==FOOD and payload and "reservations" in payload) else {}))
             page=_guided_moodle(ctx) if guided else visit(url,ctx,creds,menu_read=url == FOOD and (payload is None or "reservations" in payload))
             if url == MOODLE:
                 page, payload = page
@@ -340,6 +341,10 @@ def read(url,payload=None,*,guided=False,challenge=None):
                 c.execute("INSERT INTO settings(key,value) VALUES('linked_aut',?) ON CONFLICT(key) DO NOTHING",(account.binding(creds[0]),))
             if payload is not None and url == FOOD and not account.read():
                 raise HTTPException(409,"اتصال دانشگاه قطع شده است؛ عملیات ارسال نشد.")
+            if editing:
+                import food_token_booking
+                return food_token_booking.edit(page,payload["tokenEdit"],
+                    lambda p,data:extract(p,FOOD,data),challenge,lambda:account.read()==creds)
             if url == FOOD and payload and "reservations" in payload and page.locator('#reservationCaptchaDialog').count():
                 import food_token_booking
                 return food_token_booking.book(page,payload["reservations"],

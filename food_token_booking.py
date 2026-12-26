@@ -113,3 +113,51 @@ def book(frame, rows, extract, challenge, active):
             results.extend(outcome(x,UNKNOWN) for x in pending)
             halted=True
     return {'results':results}
+
+
+def edit(frame, edit_request, extract, challenge, active):
+    """Confirm each write independently. Never repeat a cancellation."""
+    old, new = edit_request['old'], edit_request['new']
+    cross = new is not None and new['restaurant_key'] != old['restaurant_key']
+    def result(status, message):
+        return {'status':status, 'message':message}
+
+    def stage(rows, remove=None, verify=False):
+        data = extract(frame, {'tokenStage':dict(rows=rows,removeRef=remove,verify=verify)})
+        if verify:
+            return (sorted(x['item_ref'] for x in data['results'])==sorted(x['item_ref'] for x in rows)
+                    and all(x['success'] is True for x in data['results']))
+        return data['ready']==[x['item_ref'] for x in rows] and not data['results']
+
+    rows = [old] if not new or cross else [old,new]
+    try:
+        if cross and (edit_request.get('consent') is not True or not stage([new])):
+            return result('blocked','رستوران مقصد آماده نیست یا اجازه لغو داده نشده است. درخواستی ارسال نشد.')
+        if not stage(rows,old['item_ref']) or not active():
+            return result('blocked','امکان تغییر یا لغو تأیید نشد. قیمت و وضعیت غذا را در منوی تازه بررسی کن.')
+    except Exception:
+        return result('blocked','بررسی فرم دانشگاه ناموفق بود. درخواستی برای تغییر ارسال نشد.')
+    label = ('تغییر غذا' if new and not cross else 'لغو رزرو')+' · '+old['restaurant_name']
+    attempted,message = _submit(frame,challenge,active,1,label)
+    if not attempted:
+        return result('blocked',message)
+    try:
+        if not stage(rows,old['item_ref'],True):
+            return result('unknown',UNKNOWN)
+    except Exception:
+        return result('unknown',UNKNOWN)
+    if not new:
+        return result('cancelled','لغو رزرو در دانشگاه تأیید شد.')
+    if cross:
+        prefix='رزرو قبلی لغو شد. '
+        try:
+            if not active() or not stage([new]):
+                return result('partial',prefix+'ثبت جدید ارسال نشد. منو را دوباره بگیر.')
+            attempted,message=_submit(frame,challenge,active,1,'ثبت غذای جایگزین · '+new['restaurant_name'])
+            if not attempted:
+                return result('partial',prefix+message)
+            if not stage([new],verify=True):
+                return result('unknown',prefix+'ثبت جدید تأیید نشد. منو را دوباره بگیر.')
+        except Exception:
+            return result('unknown',prefix+UNKNOWN)
+    return result('confirmed','غذای جایگزین در دانشگاه تأیید شد.')

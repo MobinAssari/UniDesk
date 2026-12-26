@@ -82,6 +82,45 @@ class Planner(unittest.TestCase):
                 result=m.confirm_food(m.ConfirmFood(week=day,group=data['person_group_id'],wallet=data['wallet_id'],refs=[ref]))
                 self.assertTrue(result['results'][0]['success'])
 
+    def token_edit_fixture(self):
+        import json
+        self.menu(reserved=True)
+        self.menu('polyfood')
+        group, wallet='g'+'a'*16,'w'+'b'*16
+        for key,val in [('food_portal_protocol','token'),('food_person_group_id',group),('food_wallet_id',wallet)]:
+            m.set_setting(key,val)
+        with m.db() as c:
+            c.execute("UPDATE food_menu_items SET reservation_id='', person_group_id=?,wallet_id=?",(group,wallet))
+        data=m.get_food_menu()
+        m.set_setting("account_menu_refs",json.dumps([r['source_ref'] for r in data['items']]))
+        return data['selections'][0]['item_ref'],next(r['source_ref'] for r in data['items'] if r['restaurant_key']=='polyfood')
+
+    def test_token_cancel(self):
+        old,_=self.token_edit_fixture()
+        with patch.object(m.university,'run',return_value=dict(status='cancelled',message='ok')):
+            m._edit_reservation(m.ReservationEdit(action='cancel',original_ref=old),None)
+        self.assertFalse(m.get_food_menu()['selections'])
+        self.assertEqual(m.get_setting('cancelled_slot:'+self.day+':lunch'),'1')
+
+    def test_token_cross_consent_and_result(self):
+        old,new=self.token_edit_fixture()
+        req=m.ReservationEdit(action='replace',original_ref=old,target_ref=new)
+        with patch.object(m.university,'run',return_value=dict(status='confirmed',message='ok')) as run:
+            with self.assertRaises(m.HTTPException):m._edit_reservation(req,None)
+            run.assert_not_called()
+            req.allow_two_steps=True
+            m._edit_reservation(req,None)
+        self.assertEqual(m.get_food_menu()['selections'][0]['item_ref'],new)
+
+    def test_token_uncertain_locks_retry(self):
+        old,_=self.token_edit_fixture()
+        req=m.ReservationEdit(action='cancel',original_ref=old)
+        with patch.object(m.university,'run',return_value=dict(status='unknown',message='check')) as run:
+            for _ in range(2):
+                with self.assertRaises(m.HTTPException):m._edit_reservation(req,None)
+            self.assertEqual(run.call_count,1)
+        self.assertEqual(m.get_food_menu()['selections'][0]['registration_message'],'checking_change')
+
     def test_partial(self):
         self.menu(reserved=True)
         self.menu('polyfood')

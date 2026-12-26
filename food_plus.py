@@ -171,7 +171,10 @@ def make_plan(p, fresh=False):
     group=base.get_setting('food_person_group_id') if fresh else None
     wallet=(base.get_setting('food_wallet_id') or '1') if fresh else None
     if fresh and not group: raise HTTPException(409,'گروه دانشجویی مشخص نیست.')
-    held=_hold_provider()
+    held=set(_hold_provider())
+    with db() as c:
+        for record in c.execute("SELECT key FROM settings WHERE key LIKE 'cancelled_slot:%'").fetchall():
+            held.add(tuple(record['key'].split(':')[1:]))
     items=[x for x in menu['items'] if (x['service_date'],x['meal_type']) not in held or x.get('is_reserved') or int(x.get('data_precount') or 0)>0]
     return plan(items,menu['selections'],p.model_dump(),today,set(refs) if fresh else None,group,wallet)
 

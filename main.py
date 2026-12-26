@@ -903,7 +903,7 @@ def get_food_menu():
         {**week, "dates_count": len(week["dates"]), "dates": sorted(week["dates"])}
         for _, week in sorted(grouped.items())
     ]
-    return {"items": items, "selections": selections, "changes":changes, "syncs": syncs, "venues": {**FOOD_VENUES, **{i["restaurant_key"]: i["restaurant_name"] for i in items if i["restaurant_key"].startswith("aut_")}}, "available_weeks": available_weeks}
+    return {"token_edit":get_setting("food_portal_protocol")=="token","items": items, "selections": selections, "changes":changes, "syncs": syncs, "venues": {**FOOD_VENUES, **{i["restaurant_key"]: i["restaurant_name"] for i in items if i["restaurant_key"].startswith("aut_")}}, "available_weeks": available_weeks}
 
 
 def _save_menu(payload: FoodMenuImportIn):
@@ -1081,7 +1081,7 @@ def _save_menu(payload: FoodMenuImportIn):
             elif existing and existing["is_official_reserved"] and any(
                 x["service_date"] == service_date and x["meal_type"] == meal_type
                 and x["restaurant_key"] == existing["restaurant_key"] and x["food_name"] == existing["food_name"]
-                and x["reservation_id"] for x in cleaned_items
+                and (x["reservation_id"] or (payload.protocol=="token" and x["source_ref"]==existing["item_ref"])) for x in cleaned_items
             ):
                 # A cancelled booking must never become an order for the old meal.
                 change = conn.execute("SELECT item_ref FROM food_changes WHERE service_date=? AND meal_type=?", (service_date,meal_type)).fetchone()
@@ -1195,6 +1195,79 @@ def save_change(payload: FoodChange):
             original_ref=excluded.original_ref,item_ref=excluded.item_ref,food_name=excluded.food_name,
             restaurant_name=excluded.restaurant_name,price_value=excluded.price_value""",(*key,payload.original_ref,payload.item_ref,new["food_name"],new["meal_site"] or new["restaurant_name"],new["price_value"]))
     return {"ok":True}
+
+
+class ReservationEdit(BaseModel):
+    original_ref: str = Field(min_length=1,max_length=100)
+    action: Literal["cancel","replace"]
+    target_ref: str | None = None
+    allow_two_steps: bool = Field(False,strict=True)
+
+
+@app.post("/api/food/edit/start")
+def start_reservation_edit(payload: ReservationEdit):
+    if (payload.action=="replace") != bool(payload.target_ref) or payload.target_ref==payload.original_ref:
+        raise HTTPException(422,"انتخاب جایگزین معتبر نیست.")
+    return food_booking_jobs.start(lambda challenge:_edit_reservation(payload,challenge))
+
+
+def _edit_reservation(payload,challenge):
+    with diagnostics.track("change"), observe("change") as metric, _food_change():
+        if get_setting("food_portal_protocol")!="token":
+            raise HTTPException(409,"ابتدا منوی جدید دانشگاه را دریافت کن.")
+        refs=json.loads(get_setting("account_menu_refs","[]"))
+        group,wallet=get_setting("food_person_group_id"),get_setting("food_wallet_id")
+        with db() as c:
+            selected=c.execute("SELECT * FROM food_selections WHERE item_ref=? AND is_official_reserved=1",(payload.original_ref,)).fetchone()
+            rows={x['source_ref']:dict(x) for x in c.execute("SELECT * FROM food_menu_items WHERE source_ref IN (?,?)",(payload.original_ref,payload.target_ref)).fetchall()}
+        old,new=rows.get(payload.original_ref),rows.get(payload.target_ref)
+        if (not selected or selected['registration_message']=='checking_change' or not old or not old['is_reserved']
+                or (payload.action=='replace' and (not new or new['is_reserved'])) or not isinstance(refs,list)):
+            raise HTTPException(409,"رزرو تغییر کرده یا وضعیت آن نامعلوم است. منو را دوباره بگیر.")
+        key=selected['service_date'],selected['meal_type']
+        today=datetime.now(_tehran_timezone()).date()
+        start=_food_week_start(today.isoformat())
+        week={start:'current',start+timedelta(days=7):'next'}.get(_food_week_start(key[0]))
+        if not week or key[0]<today.isoformat():
+            raise HTTPException(409,"این وعده خارج از بازه تغییر است.")
+        for ref,row in rows.items():
+            if (ref not in refs or (row['service_date'],row['meal_type'])!=key or not row['is_selectable']
+                    or row['data_food_options'] or not row['price_value'] or not row['restaurant_id']
+                    or row['person_group_id']!=group or row['wallet_id']!=wallet):
+                raise HTTPException(409,"شرایط رزرو قابل تأیید نیست. منو را تازه کن یا از سامانه دانشگاه اقدام کن.")
+            row.update(item_ref=ref,week_endpoint=week)
+        if new and old['restaurant_key']!=new['restaurant_key'] and not payload.allow_two_steps:
+            raise HTTPException(409,"تغییر رستوران به تأیید لغو رزرو قبلی نیاز دارد.")
+        with db() as c:
+            c.execute("UPDATE food_selections SET registration_message='checking_change' WHERE item_ref=?",(payload.original_ref,))
+        request=dict(old=old,new=new,consent=payload.allow_two_steps)
+        result=university.run(lambda:university.read(university.FOOD,{"tokenEdit":request},challenge=challenge))
+        status=result.get('status')
+        if status=='blocked':
+            with db() as c:
+                c.execute("UPDATE food_selections SET registration_message='' WHERE item_ref=?",(payload.original_ref,))
+            raise HTTPException(409,result['message'])
+        if status not in (('confirmed','partial') if new else ('cancelled',)):
+            raise HTTPException(409,result.get('message') or 'نتیجه نامعلوم است. منو را دوباره بگیر.')
+        stamp=now_iso()
+        with db() as c:
+            c.execute("DELETE FROM food_changes WHERE service_date=? AND meal_type=?",key)
+            c.execute("UPDATE food_menu_items SET is_reserved=0,data_precount=0 WHERE source_ref=?",(payload.original_ref,))
+            if status=='confirmed':
+                c.execute("""UPDATE food_selections SET item_ref=?,restaurant_key=?,restaurant_name=?,meal_site=?,food_name=?,
+                    price_value=?,registration_message='',registered_at=?,updated_at=? WHERE item_ref=?""",
+                    (new['source_ref'],new['restaurant_key'],new['restaurant_name'],new['meal_site'],new['food_name'],new['price_value'],stamp,stamp,payload.original_ref))
+                c.execute("UPDATE food_menu_items SET is_reserved=1,data_precount=1 WHERE source_ref=?",(new['source_ref'],))
+            else:
+                c.execute("DELETE FROM food_selections WHERE item_ref=?",(payload.original_ref,))
+                c.execute("DELETE FROM settings WHERE key LIKE 'cancelled_slot:%' AND key<?",('cancelled_slot:'+today.isoformat(),))
+                c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                          ('cancelled_slot:'+key[0]+':'+key[1],'1'))
+        if status=='partial':
+            metric[1]=1
+            raise HTTPException(409,result['message'])
+        metric[0]=1
+        return {'message':result['message'],'outcome':status}
 
 
 @app.post("/api/food/apply-change")

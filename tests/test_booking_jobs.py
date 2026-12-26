@@ -92,3 +92,28 @@ class OfficialForm(unittest.TestCase):
         for mode in ('cancel','background'):
             result,calls=self.simulate(mode)
             self.assertFalse(result[0]);self.assertEqual(calls,['prepare'])
+
+class TokenEdit(unittest.TestCase):
+    def simulate(self,cross=False,consent=True,fail_second=False):
+        from food_token_booking import edit
+        old=dict(item_ref='old',restaurant_key='a',restaurant_name='A')
+        new=dict(item_ref='new',restaurant_key='b' if cross else 'a',restaurant_name='B')
+        stages=[]
+        def extract(frame,data):
+            req=data['tokenStage']
+            refs=[x['item_ref'] for x in req['rows']]
+            stages.append((refs,req['removeRef'],req['verify']))
+            if req['verify']:
+                return dict(results=[dict(item_ref=x,success=True) for x in refs])
+            return dict(ready=refs,results=[])
+        with patch('food_token_booking._submit',side_effect=[(True,'ok'),(not fail_second,'cancelled')]) as submit:
+            result=edit(None,dict(old=old,new=new,consent=consent),extract,None,lambda:True)
+            return result['status'],submit.call_count,stages
+    def test_single_form(self):
+        self.assertEqual(self.simulate(),('confirmed',1,[(['old','new'],'old',False),(['old','new'],'old',True)]))
+    def test_cross(self):
+        self.assertEqual(self.simulate(True,False),('blocked',0,[]))
+        self.assertEqual(self.simulate(True,True,True)[:2],('partial',2))
+        status,count,stages=self.simulate(True)
+        self.assertEqual((status,count),('confirmed',2))
+        self.assertEqual(stages,[(['new'],None,False),(['old'],'old',False),(['old'],'old',True),(['new'],None,False),(['new'],None,True)])
