@@ -27,6 +27,7 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".md", ".html", ".htm", 
 RELEVANT_TERMS = ["تمرین", "تکلیف", "پروژه", "ددلاین", "deadline", "تحویل", "ارائه", "کلاس", "امتحان", "کوییز", "quiz", "assignment", "موعد", "جلسه", "لغو", "تعویق"]
 APP_VERSION = (BASE_DIR / "static/version.txt").read_text(encoding="ascii").strip()
 import dishes
+import diagnostics
 import auth, account, university, storage, management, mailer, time, food_booking_jobs
 from storage import db, files, identity
 from fastapi import Request
@@ -1204,7 +1205,7 @@ def apply_food_change(payload: FoodChange):
     start = _food_week_start(payload.service_date)
     if payload.service_date < today.isoformat() or start not in (current,current+timedelta(days=7)):
         raise HTTPException(409,"این تاریخ در بازهٔ رزرو نیست.")
-    with observe("change") as metric, _food_change():
+    with diagnostics.track("change") as started, observe("change") as metric, _food_change():
         if get_setting("food_portal_protocol") == "token":
             raise HTTPException(409,"سامانه دانشگاه فرایند تأیید رزرو را تغییر داده است. برای ثبت یا تغییر رزرو فعلاً از «باز کردن تغذیه» استفاده کن.")
         with db() as conn:
@@ -1413,6 +1414,10 @@ def university_status():
 
 @app.post("/api/profile/university/save")
 async def save_university(request: Request):
+    with diagnostics.track("login"):
+        return await _save_university(request)
+
+async def _save_university(request: Request):
     if not account.enabled:
         raise HTTPException(403,"اتصال دانشگاه در این محیط فعال نیست.")
     # Parse privately so validation errors cannot echo submitted secrets.
@@ -1451,7 +1456,7 @@ def forget_university():
 def sync_aut_moodle(guided:bool=False):
     if guided and (auth.remote or storage.URL):
         raise HTTPException(403,"ورود در پنجره فقط در اجرای شخصی ممکن است.")
-    with observe("courses") as metric, _food_change():
+    with diagnostics.track("courses") as started, observe("courses") as metric, _food_change():
         return _sync_courses(guided)
 
 def _sync_courses(guided=False):
@@ -1482,7 +1487,7 @@ def sync_food(auto:bool=False):
         return _refresh_menu()
 
 def _refresh_menu():
-    with observe("menu"):
+    with diagnostics.track("menu") as started, observe("menu"):
         set_setting("menu_attempt_v22",str(int(time.time())))
         menu, credit = university_sync.menu(FoodMenuImportIn, FOOD_RESTAURANT_IDS)
         result = _save_menu(menu)
@@ -1501,6 +1506,9 @@ def _refresh_menu():
         result["captcha_possible"] = menu.protocol == "token"
         result["accessible_venues"] = menu.accessible_venues
         result["fresh_errors"] = menu.venue_errors
+        if result["partial"]:
+            ticket=diagnostics.report("menu","PARTIAL",started)
+            result["message"]+=diagnostics.suffix(ticket)
         notifications.safe(notifications.menu,result)
         return result
 
@@ -1548,7 +1556,7 @@ def food_confirm_cancel(payload: dict):
 
 
 def _confirm_food(payload: ConfirmFood,challenge=None):
-    with observe("book") as metric, _food_change():
+    with diagnostics.track("book") as started, observe("book") as metric, _food_change():
         rows = [x for x in food_registration_preview()["items"] if x["item_ref"] in payload.refs]
         if len(rows) != len(payload.refs) or any(
             not x["ready"] or str(_food_week_start(x["service_date"])) != payload.week
@@ -1561,6 +1569,14 @@ def _confirm_food(payload: ConfirmFood,challenge=None):
         results = result.get("results", [])
         if sorted(x.get("item_ref","") for x in results) != sorted(payload.refs):
             raise HTTPException(502, "نتیجه کامل دریافت نشد. قبل از تکرار، وضعیت سامانه را همگام کن.")
+        tickets={}
+        for item in results:
+            if item.get("success") is not True:
+                reason=diagnostics.classify(item.get("message"))
+                if reason=="ERROR":reason="VERIFY"
+                if reason not in tickets:
+                    tickets[reason]=diagnostics.report("book",reason,started)
+                item["message"]=(item.get("message") or "ثبت تأیید نشد.")+diagnostics.suffix(tickets[reason])
         _save_results(FoodRegistrationResultsIn(items=results))
         metric[0]=sum(item.get("success") is True for item in results)
         metric[1]=len(results)-metric[0]

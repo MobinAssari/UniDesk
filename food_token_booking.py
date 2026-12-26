@@ -35,6 +35,8 @@ def _submit(frame, challenge, active, count, venue):
                 # The response alone does not establish a booking. Caller re-reads.
                 try:
                     save.finished()
+                    if not save.ok or save.json().get("success") is False:
+                        return True, "دانشگاه ثبت نهایی را نپذیرفت. وضعیت رزرو را بررسی کن."
                 except Exception:
                     pass
                 return True, UNKNOWN
@@ -101,6 +103,10 @@ def book(frame, rows, extract, challenge, active):
             verified=extract(frame,{'tokenStage':{'rows':pending,'verify':True}})['results']
             if sorted(x['item_ref'] for x in verified)!=sorted(x['item_ref'] for x in pending):
                 raise ValueError('incomplete check')
+            if message!=UNKNOWN:
+                for item in verified:
+                    if not item["success"]:
+                        item["message"]=message
             results.extend(verified)
             halted=any(not x['success'] for x in verified)
         except Exception:

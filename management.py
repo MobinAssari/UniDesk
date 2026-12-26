@@ -98,3 +98,8 @@ def suspend(uid:str,change:Toggle):
         state_update(c,uid,"blocked",not change.enabled)
         revoke(c,uid)
     return {"ok":True}
+
+@router.get('/incidents')
+def incidents(ticket:str=''):
+    import diagnostics
+    return diagnostics.recent(ticket)

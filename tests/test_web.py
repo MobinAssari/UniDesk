@@ -118,6 +118,40 @@ class Web(unittest.TestCase):
                 self.assertEqual(a.get('/api/tasks').status_code,401)
                 self.assertEqual(b.get('/api/tasks').status_code,200)
 
+    def test_private_incidents(self):
+        import management,diagnostics,time
+        path='/api/admin/incidents'
+        self.assertEqual(self.b.get(path).status_code,403)
+        with storage.control() as c:
+            uid=c.execute('SELECT uid FROM users WHERE login=?',('one@example.org',)).fetchone()['uid']
+            management.state_update(c,uid,'admin_flag',1)
+        with patch.object(main.university_sync,'menu',side_effect=main.HTTPException(422,'(MENU_LOADING)')):
+            result=self.b.post('/api/food/sync')
+        self.assertEqual(result.status_code,422)
+        ticket=re.search('[A-F0-9]{12}',result.json()['detail'])[0]
+        self.assertEqual(self.b.get(path+'?ticket='+ticket).status_code,403)
+        rows=self.a.get(path+'?ticket='+ticket.lower()).json()
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['reason'],'MENU_LOADING')
+        self.assertEqual(rows[0]['kind'],'menu')
+        self.assertEqual(self.a.get(path+'?ticket=invalid').status_code,422)
+        with self.assertRaises(main.HTTPException):
+            with diagnostics.track('book'):
+                raise ValueError('private-test-token')
+        self.assertNotIn('private-test-token',self.a.get(path).text)
+        self.assertNotIn('example.org',self.a.get(path).text)
+        with storage.control() as c:
+            c.execute('UPDATE university_incidents SET happened=0')
+        self.assertEqual(self.a.get(path).json(),[])
+        diagnostics.report('book','VERIFY',time.monotonic())
+        with storage.control() as c:
+            self.assertEqual(c.execute('SELECT COUNT(*) AS n FROM university_incidents').fetchone()['n'],1)
+        with patch.object(diagnostics,'control',side_effect=RuntimeError('offline')):
+            with self.assertRaises(main.HTTPException) as exc:
+                with diagnostics.track('menu'):
+                    raise main.HTTPException(422,'original')
+            self.assertEqual(exc.exception.detail,'original')
+
     def test_admin(self):
         import management
         a,b=self.a,self.b

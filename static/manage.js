@@ -1,9 +1,22 @@
 (()=>{
-const title={menu:'دریافت منو',book:'رزرو',change:'تغییر غذا',courses:'درس‌ها'};
+const title={login:'اتصال دانشگاه',transfer:'بررسی انتقال',menu:'دریافت منو',book:'رزرو',change:'تغییر غذا',courses:'درس‌ها'};
 let page=0,term='',seq=0;
 const date=t=>t?new Date(t*1000).toLocaleString('fa-IR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'}):'—';
 const row=(text,right)=>'<div class="admRow"><div>'+text+'</div>'+right+'</div>';
+let incidentSeq=0;
+async function loadIncidents(){
+  const n=++incidentSeq, list=$('incidentRows');
+  list.textContent='در حال دریافت…';
+  try{
+    const items=await api('/api/admin/incidents?ticket='+encodeURIComponent($('incidentCode').value.trim()));
+    if(n!==incidentSeq)return;
+    list.innerHTML=items.map(x=>row('<b>'+esc(title[x.kind]||x.kind)+' · '+esc(x.description)+'</b><small>'+date(x.happened)+' · '+fa(x.duration_ms)+' میلی‌ثانیه · '+esc(x.version)+'</small>', '<span><bdi>'+esc(x.ticket)+'</bdi><small dir="ltr">'+esc(x.reason)+' · HTTP '+fa(x.status)+'</small></span>')).join('')||'گزارشی برای این بازه یا کد پیدا نشد.';
+  }catch(e){if(n===incidentSeq)list.textContent=e.message}
+}
+$('incidentPanel').ontoggle=()=>{if($('incidentPanel').open)loadIncidents()};
+$('incidentSearch').onsubmit=e=>{e.preventDefault();loadIncidents()};
 async function refresh(){
+  if($('incidentPanel').open)loadIncidents();
   const stamp=++seq;
   $('admStamp').textContent='در حال دریافت…';
   try{
@@ -12,7 +25,7 @@ async function refresh(){
     const c=data.counts;
     $('admMetrics').innerHTML=[['کل حساب‌ها',c.total],['فعال در ۲۴ ساعت',c.daily],['فعال در ۷ روز',c.weekly],['تعلیق‌شده',c.suspended]].map(([label,v])=>'<div><small>'+label+'</small><b>'+fa(v)+'</b></div>').join('');
     $('admConnector').textContent=data.connector?'اتصال دانشگاه در تنظیمات میزبان فعال است.':'اتصال دانشگاه در تنظیمات میزبان خاموش است.';
-    $('admOps').innerHTML=Object.entries(title).map(([k,name])=>{
+    $('admOps').innerHTML=Object.entries(title).filter(([k])=>!['login','transfer'].includes(k)).map(([k,name])=>{
       const s=data.stats.find(t=>t.kind===k);
       return row('<b>'+name+'</b>'+(s?'<small>'+fa(s.requests)+' درخواست · '+fa(s.errors)+' خطا · میانگین '+fa(Math.round(s.mean_ms/100)/10)+' ثانیه</small>':''),s?'<span>آخرین عملیات '+date(s.latest)+(k==='book'||k==='change'?'<small>'+fa(s.confirmed)+' تأییدشده · '+fa(s.unconfirmed)+' تأییدنشده در پاسخ‌ها</small>':'')+'</span>':'<small>بدون درخواست</small>');
     }).join('');

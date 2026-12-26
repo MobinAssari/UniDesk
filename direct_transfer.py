@@ -185,6 +185,19 @@ def check_live(r,person):
 
 @router.post('/preflight')
 def preflight(p:Preflight):
+    import diagnostics
+    with diagnostics.track("transfer") as started:
+        result=_preflight(p)
+        state=result["state"]
+        reason={"unrecognized_page":"TRANSFER_PAGE","unrecognized_restaurant":"TRANSFER_PAGE",
+                "unrecognized_list":"TRANSFER_LIST","unrecognized_reservation":"TRANSFER_LIST",
+                "list_failed":"TRANSFER_LIST","validation_http_error":"TRANSFER_RECIPIENT",
+                "response_unverified":"TRANSFER_RECIPIENT"}.get(state,"ERROR")
+        status=result.get("http_status")
+        result["ticket"]=diagnostics.report("transfer",reason,started,status if type(status) is int and 100<=status<=599 else 200)
+        return result
+
+def _preflight(p:Preflight):
     require()
     if not p.authorized:raise HTTPException(422,'اجازه ارسال مشخصات به دانشگاه لازم است.')
     person=normalized(p.recipient)

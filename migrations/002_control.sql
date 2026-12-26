@@ -15,3 +15,9 @@ CREATE TABLE IF NOT EXISTS mail_tokens(
  login TEXT NOT NULL, purpose TEXT NOT NULL, signature TEXT NOT NULL,
  issued BIGINT NOT NULL, PRIMARY KEY(login,purpose)
 );
+
+CREATE TABLE IF NOT EXISTS university_incidents(
+ ticket TEXT PRIMARY KEY, happened BIGINT NOT NULL, kind TEXT NOT NULL,
+ reason TEXT NOT NULL, duration_ms INTEGER NOT NULL, status INTEGER NOT NULL, version TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS incidents_when ON university_incidents(happened);

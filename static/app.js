@@ -495,7 +495,7 @@ async function confirmWithChallenge(payload){
   const form=$('foodCaptcha'), image=$('foodCaptchaImage'), field=$('foodCaptchaCode');
   const submit=$('foodCaptchaSubmit'), cancel=$('foodCaptchaCancel'), feedback=$('foodCaptchaStatus');
   const dialog=$('foodWait'), ring=dialog.querySelector('.wait-ring');
-  let current=null, sending=false;
+  let current=null, sending=false, generation=0;
   const reset=()=>{
     form.hidden=true;image.removeAttribute('src');field.value='';feedback.textContent='';
     submit.disabled=cancel.disabled=false;ring.hidden=false;current=null;
@@ -503,18 +503,20 @@ async function confirmWithChallenge(payload){
   async function respond(path,code){
     if(sending||!current)return;
     const challenge_id=current;
-    sending=true;submit.disabled=cancel.disabled=true;
+    sending=true;generation++;submit.disabled=cancel.disabled=true;
     try{
       await postLocal('/api/food/confirm/'+path,{job,challenge_id,...(path==='answer'?{code}:{})});
       reset();$('waitTitle').textContent='در حال بررسی نتیجه رزرو…';$('waitHelp').textContent='صفحه را نبند.';
     }catch(e){if(current===challenge_id)feedback.textContent=e.message}
-    finally{sending=false;submit.disabled=cancel.disabled=false}
+    finally{generation++;sending=false;submit.disabled=cancel.disabled=false}
   }
   form.onsubmit=e=>{e.preventDefault();if(!/^[A-Za-z0-9]{6}$/.test(field.value.trim())){feedback.textContent='شش نویسه انگلیسی تصویر را وارد کن.';return;}respond('answer',field.value.trim())};
   cancel.onclick=()=>respond('cancel');
   try{
     while(true){
+      const before=generation;
       const state=await postLocal('/api/food/confirm/status',{job});
+      if(before!==generation || sending){await new Promise(resolve=>setTimeout(resolve,300));continue}
       if(state.state==='done')return state;
       if(state.state==='error')throw Error(state.message);
       if(state.state==='challenge' && !sending && current!==state.challenge_id){
@@ -524,7 +526,7 @@ async function confirmWithChallenge(payload){
         $('waitTitle').textContent='تأیید رزرو دانشگاه';
         $('waitHelp').textContent='کد تصویر را وارد کن. رزرو بعد از تأیید به دانشگاه ارسال می‌شود.';
         $('foodCaptchaVenue').textContent=state.venue+' · '+fa(state.count)+' وعده';
-        feedback.textContent='تا دو دقیقه فرصت داری.';
+        feedback.textContent='مهلت ورود کد پس از نمایش آن در دانشگاه دو دقیقه است.';
         field.focus();
       }else if(state.state==='running' && current && !sending){reset();$('waitTitle').textContent='در حال بررسی نتیجه رزرو…'}
       await new Promise(resolve=>setTimeout(resolve,900));
